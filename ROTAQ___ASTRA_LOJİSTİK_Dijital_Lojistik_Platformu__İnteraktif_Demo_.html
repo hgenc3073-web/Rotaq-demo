@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="tr" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROTAQ — ASTRA LOJİSTİK Dijital Lojistik Platformu (İnteraktif Demo)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: { DEFAULT: '#0F2744', light: '#1B3B66', dark: '#091A2E' },
+            tealbrand: { DEFAULT: '#0E9AA7', light: '#17B8C7', dark: '#0A7782' },
+            orangebrand: { DEFAULT: '#E67E22', light: '#F39C12', dark: '#C86714' },
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .leaflet-container { z-index: 10; font-family: 'Inter', system-ui, sans-serif; }
+    .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+    @keyframes pulse-sos {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+    }
+    .sos-pulse { animation: pulse-sos 1.6s infinite; }
+    .tab-fade { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased">
+
+  <!-- MOBILE TOP BAR -->
+  <header class="lg:hidden sticky top-0 z-40 flex items-center justify-between bg-navy text-white px-4 py-3 shadow-md no-print">
+    <div class="flex items-center gap-2.5">
+      <button onclick="toggleSidebar()" class="p-1.5 rounded-lg hover:bg-white/10" aria-label="Menüyü Aç">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-tealbrand flex items-center justify-center font-extrabold text-sm">R</div>
+        <div>
+          <div class="font-bold leading-none text-sm tracking-tight">ROTAQ</div>
+          <div class="text-[10px] text-teal-200 leading-tight">ASTRA LOJİSTİK • DEMO</div>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="toggleTheme()" class="p-1.5 rounded-lg hover:bg-white/10" aria-label="Tema Değiştir">
+        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+      </button>
+      <button onclick="showNotificationsModal()" class="relative p-1.5 rounded-lg hover:bg-white/10">
+        <i data-lucide="bell" class="w-4 h-4"></i>
+        <span id="mobile-notif-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-orangebrand"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- BACKDROP FOR MOBILE SIDEBAR -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden lg:hidden no-print"></div>
+
+  <div class="flex min-h-screen">
+    <!-- UNIFIED SIDEBAR MENU -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-navy text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-xl no-print shrink-0">
+      <!-- Brand -->
+      <div class="p-5 border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('overview')">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-tealbrand to-orangebrand flex items-center justify-center font-extrabold text-xl text-white shadow-md">R</div>
+          <div>
+            <div class="font-extrabold text-lg leading-tight tracking-tight">ROTAQ</div>
+            <div class="text-[11px] text-teal-200/90 font-medium">ASTRA LOJİSTİK A.Ş.</div>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden p-1 rounded hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Demo Notice -->
+      <div class="mx-3 mt-3 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-200 leading-snug">
+        <span class="inline-flex items-center gap-1 font-semibold text-orange-300"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> DEMO SİMÜLASYON</span>
+        <p class="mt-0.5 text-slate-300">Tüm sayfalar gezinme kolaylığı için açıktır; üstteki rozetler gerçek sistemdeki erişim yetkisini gösterir.</p>
+      </div>
+
+      <!-- Navigation -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto sidebar-scroll px-3 py-3 space-y-4">
+        <!-- Populated dynamically by JS -->
+      </nav>
+
+      <!-- Footer controls -->
+      <div class="p-3 border-t border-white/10 space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="toggleTheme()" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-white/10 hover:bg-white/15 transition">
+            <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
+            <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
+            <span class="dark:hidden">Koyu Tema</span>
+            <span class="hidden dark:inline">Açık Tema</span>
+          </button>
+          <button onclick="showNotificationsModal()" class="relative flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 transition" title="Bildirimler">
+            <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+            <span id="sidebar-notif-count" class="font-semibold">0</span>
+          </button>
+        </div>
+        <button onclick="resetDemoData()" class="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-red-600/80 text-slate-300 hover:text-white border border-white/10 transition text-[11px]">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Demo Verilerini Sıfırla
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Global SOS Alert Banner (when active) -->
+      <div id="global-sos-banner" class="hidden bg-red-600 text-white px-4 py-2.5 shadow-lg z-30 no-print">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 text-sm font-semibold">
+            <span class="inline-flex h-3 w-3 rounded-full bg-white animate-ping"></span>
+            <span id="global-sos-text">ACİL SOS UYARISI</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="switchView('roadside')" class="px-3 py-1 rounded-lg bg-white text-red-700 text-xs font-bold hover:bg-red-50 transition">7/24 Ekibe Git</button>
+            <button onclick="resolveSos()" class="px-3 py-1 rounded-lg bg-red-800 hover:bg-red-900 text-white text-xs font-semibold transition">SOS Kapat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Desktop Top Context Bar -->
+      <div class="hidden lg:flex items-center justify-between px-6 py-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 no-print">
+        <div class="flex items-center gap-3 min-w-0">
+          <h1 id="topbar-title" class="text-lg font-bold text-navy dark:text-white truncate">Genel Bakış & Vitrin</h1>
+          <span id="topbar-role-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap"></span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-tealbrand"></i>
+            <label for="role-switcher" class="text-[11px] font-semibold text-slate-500">Rol:</label>
+            <select id="role-switcher" onchange="setActiveRole(this.value)" class="text-[11px] font-bold bg-transparent text-navy dark:text-white focus:outline-none cursor-pointer">
+              <option value="all">Tümü (DEMO)</option>
+              <option value="manager">Yönetici</option>
+              <option value="driver">Şoför</option>
+              <option value="customer">Müşteri</option>
+              <option value="roadside">Yol Yardım Ekibi</option>
+            </select>
+          </div>
+          <span id="sim-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span> Simülasyon Durgun
+          </span>
+          <button onclick="toggleSimulation()" id="topbar-sim-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-tealbrand hover:bg-tealbrand-dark text-white transition">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i> Canlı Simülasyon
+          </button>
+          <button onclick="switchView('support')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-navy hover:bg-navy-light text-white transition">
+            <i data-lucide="bot" class="w-3.5 h-3.5"></i> AI Destek
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Role Banner & Switcher -->
+      <div class="lg:hidden px-4 pt-3 flex flex-wrap items-center justify-between gap-2 no-print">
+        <span id="mobile-role-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border"></span>
+        <select id="mobile-role-switcher" onchange="setActiveRole(this.value)" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-navy dark:text-white">
+          <option value="all">Rol: Tümü (DEMO)</option>
+          <option value="manager">Rol: Yönetici</option>
+          <option value="driver">Rol: Şoför</option>
+          <option value="customer">Rol: Müşteri</option>
+          <option value="roadside">Rol: Yol Yardım</option>
+        </select>
+      </div>
+
+      <!-- VIEWS CONTAINER -->
+      <main id="main-content" class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">
+        <!-- Rendered by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+    <div id="modal-card" class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60">
+        <h3 id="modal-title" class="font-bold text-navy dark:text-white text-base"></h3>
+        <button onclick="closeModal()" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-root" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED MARMARA COORDINATES & ROUTES
+    // =========================================================================
+    const LOCATIONS = {
+      'Saraçhane (Merkez Ofis)': [41.0155, 28.9526],
+      'Hadımköy (Operasyon/Park)': [41.2634, 28.6225],
+      'Gebze (Kocaeli)': [40.8028, 29.4307],
+      'Çayırova (Kocaeli)': [40.8361, 29.3831],
+      'Nilüfer (Bursa)': [40.2178, 28.9849],
+      'Tekirdağ (Süleymanpaşa)': [40.9833, 27.5167],
+    };
+
+    const ROUTES = {
+      'RTQ-1001': [[41.2634, 28.6225], [41.05, 28.88], [40.94, 29.15], [40.8361, 29.3831], [40.8028, 29.4307]],
+      'RTQ-1002': [[41.2634, 28.6225], [41.08, 28.18], [40.9833, 27.5167]],
+      'RTQ-1003': [[40.8028, 29.4307], [40.65, 29.28], [40.42, 29.12], [40.2178, 28.9849]],
+      'RTQ-1004': [[41.2634, 28.6225], [41.0155, 28.9526], [40.88, 29.25], [40.8361, 29.3831]],
+    };
+
+    // =========================================================================
+    // 2. NAVIGATION & ACCESS BADGES (DEMO)
+    // =========================================================================
+    const NAV_GROUPS = [
+      {
+        label: 'GENEL',
+        items: [
+          { id: 'overview', title: 'Genel Bakış & Vitrin', icon: 'layout-dashboard', roles: ['all', 'manager', 'driver', 'customer', 'roadside'], roleLabel: 'Herkese Açık', roleClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' },
+        ]
+      },
+      {
+        label: 'OPERASYON & FİLO',
+        items: [
+          { id: 'operations', title: 'Operasyon Oluştur', icon: 'plus-square', roles: ['all', 'manager'], roleLabel: 'Sadece Yöneticiler', roleClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' },
+          { id: 'fleet', title: 'Filo Takibi & Harita', icon: 'truck', roles: ['all', 'manager'], roleLabel: 'Sadece Yöneticiler', roleClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' },
+        ]
+      },
+      {
+        label: '7/24 YOL YARDIM & SERVİS',
+        items: [
+          { id: 'roadside', title: '7/24 Yol Yardım Ekibi', icon: 'wrench', roles: ['all', 'manager', 'roadside'], roleLabel: 'Yöneticiler & Yol Yardım Ekibi', roleClass: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800' },
+          { id: 'service', title: 'Servis Talepleri', icon: 'clipboard-list', roles: ['all', 'manager', 'driver'], roleLabel: 'Yöneticiler & Şoförler', roleClass: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800' },
+          { id: 'partners', title: 'Anlaşmalı İş Ortakları', icon: 'handshake', roles: ['all', 'manager', 'driver', 'roadside'], roleLabel: 'Yöneticiler, Şoförler & Ekip', roleClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' },
+        ]
+      },
+      {
+        label: 'SAHA & MÜŞTERİ',
+        items: [
+          { id: 'driver', title: 'Şoför Modülü', icon: 'navigation', roles: ['all', 'manager', 'driver'], roleLabel: 'Yöneticiler & Şoförler', roleClass: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800' },
+          { id: 'customer', title: 'Müşteri Takip', icon: 'package-search', roles: ['all', 'manager', 'customer'], roleLabel: 'Müşteriler & Yöneticiler', roleClass: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800' },
+        ]
+      },
+      {
+        label: 'YÖNETİM, ANALİZ & DESTEK',
+        items: [
+          { id: 'hr', title: 'Çalışan & Motivasyon (İK)', icon: 'users', roles: ['all', 'manager'], roleLabel: 'Sadece Yöneticiler', roleClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' },
+          { id: 'analytics', title: 'Analiz & Raporlar', icon: 'bar-chart-3', roles: ['all', 'manager'], roleLabel: 'Sadece Yöneticiler', roleClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' },
+          { id: 'support', title: 'Teknik Destek & AI', icon: 'bot', roles: ['all', 'manager', 'driver', 'customer', 'roadside'], roleLabel: 'Herkese Açık', roleClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' },
+        ]
+      }
+    ];
+
+    function findNavItem(id) {
+      for (const g of NAV_GROUPS) {
+        for (const it of g.items) if (it.id === id) return it;
+      }
+      return NAV_GROUPS[0].items[0];
+    }
+
+    // =========================================================================
+    // 3. STATE (SYNCHRONIZED ACROSS ALL MODULES — DEMO SAMPLE DATA)
+    // =========================================================================
+    const STORAGE_KEY = 'rotaq_demo_state_v4';
+    const state = {
+      activeRole: 'all',
+      currentView: 'overview',
+      selectedDriverId: 'S1',
+      partners: [
+        { id: 'P1', type: '7/24 Yol Yardım & Kurtarma', name: 'Marmara 7/24 Oto Kurtarma', region: 'Marmara Geneli', phone: '0850 000 72 24', perk: 'Öncelikli müdahale + sınırlı üyelik indirimi', highlight: true, initials: 'MY' },
+        { id: 'P2', type: 'Yetkili & Anlaşmalı Servis', name: 'Hadımköy Ağır Vasıta Servis', region: 'Hadımköy / İstanbul', phone: '0212 000 44 10', perk: 'Periyodik bakımda sabit randevu avantajı', highlight: false, initials: 'HA' },
+        { id: 'P3', type: 'Lastik & Gezici Ekipman', name: 'Trakya Gezici Lastik', region: 'Tekirdağ & Silivri', phone: '0282 000 31 15', perk: 'Yerinde lastik değişiminde özel tarife', highlight: false, initials: 'TL' },
+        { id: 'P4', type: 'Yakıt & Akaryakıt İstasyonları', name: 'Anadolu Filo Yakıt Ağı', region: 'Türkiye Geneli', phone: '0850 000 90 05', perk: 'Taşıt tanıma ile dönemsel yakıt indirimi', highlight: false, initials: 'AY' },
+        { id: 'P5', type: 'Sigorta & Yedek Parça', name: 'Kuzey Sigorta & Parça Tedarik', region: 'İstanbul & Kocaeli', phone: '0216 000 58 20', perk: 'Orijinal yedek parçada anlaşmalı fiyat', highlight: false, initials: 'KS' },
+      ],
+      hrFeedbacks: [
+        { id: 'F1', author: 'Ahmet Yılmaz', topic: 'Vardiya Planı', text: 'Uzun Marmara dönüşleri için mola noktası hatırlatıcısı çok faydalı oluyor.', date: '21.12.2026' },
+        { id: 'F2', author: 'Mehmet Kaya', topic: 'Ekip Etkinliği', text: 'Ay sonunda Hadımköy garajında kısa bir kahvaltı buluşması yapabiliriz.', date: '19.12.2026' }
+      ],
+      hrTrainings: [
+        { title: 'Güvenli ve Ekonomik Sürüş Teknikleri', date: '10.01.2027', status: 'Planlandı' },
+        { title: 'ROTAQ 7/24 Yol Yardım Bildirim Uygulaması', date: '15.01.2027', status: 'Devam Ediyor' },
+        { title: 'KVKK & Dijital Teslimat Güvenliği', date: '22.01.2027', status: 'Planlandı' }
+      ],
+      selectedTrackCode: 'RTQ-1001',
+      simRunning: false,
+      simTimer: null,
+      simTick: 0,
+      sosAlert: null, // { id, driverName, plate, locationName, coords, message, time }
+
+      drivers: [
+        { id: 'S1', name: 'Ahmet Yılmaz', phone: '0532 000 01 01', vehicleId: 'V1', status: 'Seferde' },
+        { id: 'S2', name: 'Mehmet Kaya', phone: '0532 000 01 02', vehicleId: 'V2', status: 'Seferde' },
+        { id: 'S3', name: 'Emre Demir', phone: '0532 000 01 03', vehicleId: 'V3', status: 'Seferde' },
+        { id: 'S4', name: 'Hasan Çelik', phone: '0532 000 01 04', vehicleId: 'V4', status: 'Müsait' },
+        { id: 'S5', name: 'Yusuf Şahin', phone: '0532 000 01 05', vehicleId: 'V5', status: 'Serviste' },
+      ],
+
+      vehicles: [
+        {
+          id: 'V1', plate: '34 AST 101', model: 'Çekici / Dorse (Paletli)', ownership: 'Özmal',
+          driverId: 'S1', status: 'Yolda', location: 'Çayırova (Kocaeli)', coords: [40.88, 29.24],
+          km: 142800, nextMaintenanceDays: 14, inspectionDays: 48, insuranceDays: 112,
+          faultHistory: [
+            { date: '12.11.2026', type: 'Lastik Patlaması', cost: 4800, durationMin: 42, source: '7/24 Yol Yardım', note: 'Sağ arka dış lastik TEM üzerinde değiştirildi.' },
+            { date: '03.10.2026', type: 'Akü Zayıflığı', cost: 6200, durationMin: 35, source: '7/24 Yol Yardım', note: 'Akü takviyesi ve değişimi yapıldı.' },
+            { date: '15.08.2026', type: 'Fren Balatası', cost: 9400, durationMin: 180, source: 'Planlı Servis', note: 'Ön takım balata yenilendi.' }
+          ]
+        },
+        {
+          id: 'V2', plate: '34 AST 102', model: 'Kapalı Kasa Kamyon', ownership: 'Özmal',
+          driverId: 'S2', status: 'Yolda', location: 'Tekirdağ Yolu', coords: [41.09, 28.14],
+          km: 98400, nextMaintenanceDays: 42, inspectionDays: 95, insuranceDays: 22,
+          faultHistory: [
+            { date: '19.10.2026', type: 'Aydınlatma / Elektrik', cost: 2100, durationMin: 50, source: 'Planlı Servis', note: 'Arka stop kablo bağlantısı onarıldı.' }
+          ]
+        },
+        {
+          id: 'V3', plate: '34 KRL 204', model: 'Tenteli Kamyon', ownership: 'Kiralık',
+          driverId: 'S3', status: 'Yolda', location: 'Osmangazi Köprüsü Civarı', coords: [40.66, 29.31],
+          km: 176200, nextMaintenanceDays: 5, inspectionDays: 18, insuranceDays: 74,
+          faultHistory: [
+            { date: '05.12.2026', type: 'Motor Soğutma', cost: 11500, durationMin: 68, source: '7/24 Yol Yardım', note: 'Radyatör hortumu değişti.' },
+            { date: '18.11.2026', type: 'Lastik Patlaması', cost: 5100, durationMin: 38, source: '7/24 Yol Yardım', note: 'Yedek lastik takıldı.' },
+            { date: '22.09.2026', type: 'Alternatör / Şarj', cost: 8900, durationMin: 95, source: '7/24 Yol Yardım', note: 'Çekici ile anlaşmalı servise alındı.' },
+            { date: '09.08.2026', type: 'Motor Soğutma', cost: 7200, durationMin: 140, source: 'Planlı Servis', note: 'Termostat kontrol ve sıvı değişimi.' }
+          ]
+        },
+        {
+          id: 'V4', plate: '34 AST 103', model: 'Panelvan (Hızlı Dağıtım)', ownership: 'Özmal',
+          driverId: 'S4', status: 'Müsait', location: 'Hadımköy (Operasyon/Park)', coords: [41.2634, 28.6225],
+          km: 61500, nextMaintenanceDays: 65, inspectionDays: 190, insuranceDays: 155,
+          faultHistory: []
+        },
+        {
+          id: 'V5', plate: '34 KRL 208', model: 'Çekici / Dorse (Sanayi)', ownership: 'Kiralık',
+          driverId: 'S5', status: 'Bakımda', location: 'Hadımköy Servis Alanı', coords: [41.258, 28.635],
+          km: 210400, nextMaintenanceDays: 0, inspectionDays: 11, insuranceDays: 45,
+          faultHistory: [
+            { date: '20.12.2026', type: 'Şanzıman / Kavrama', cost: 18500, durationMin: 240, source: 'Planlı Servis', note: 'Baskı balata seti yenileniyor.' },
+            { date: '02.11.2026', type: 'Lastik Patlaması', cost: 4900, durationMin: 44, source: '7/24 Yol Yardım', note: 'Gece yol yardım müdahalesi.' }
+          ]
+        },
+      ],
+
+      shipments: [
+        {
+          code: 'RTQ-1001', customer: 'Marmara Ambalaj San.', loadType: 'Paletli Yük',
+          origin: 'Hadımköy (Operasyon/Park)', dest: 'Gebze (Kocaeli)',
+          vehicleId: 'V1', driverId: 'S1', status: 'Yolda', etaDate: '23.12.2026 17:30', etaMin: 75,
+          priority: 'Normal', notes: 'Rampalı yükleme yapılacak.', routeProgress: 0.45,
+          signature: null, receiverName: null, rating: null, ratingComment: '',
+          timeline: [
+            { step: 1, title: 'Talep Alındı', done: true, time: '23.12 08:10' },
+            { step: 2, title: 'Yük Değerlendirildi', done: true, time: '23.12 08:35' },
+            { step: 3, title: 'Araç & Şoför Atandı', done: true, time: '23.12 09:00' },
+            { step: 4, title: 'Rota Planlandı', done: true, time: '23.12 09:15' },
+            { step: 5, title: 'Yolda (ROTAQ Takip)', done: true, time: '23.12 10:00' },
+            { step: 6, title: 'Teslim Edildi & Dijital Onay', done: false, time: '-' },
+          ],
+          messages: [
+            { from: 'Müşteri', text: 'Tahmini varış saatini teyit edebilir misiniz?', time: '12:40' },
+            { from: 'Yönetici', text: 'Aracımız Çayırova civarında, 17:30 civarı teslimatta olacak.', time: '12:48' },
+          ]
+        },
+        {
+          code: 'RTQ-1002', customer: 'Kuzey Tekstil Dağıtım', loadType: 'Ambalajlı Ürün',
+          origin: 'Hadımköy (Operasyon/Park)', dest: 'Tekirdağ (Süleymanpaşa)',
+          vehicleId: 'V2', driverId: 'S2', status: 'Yolda', etaDate: '23.12.2026 16:45', etaMin: 55,
+          priority: 'Acil', notes: 'Mağaza açılışı öncesi teslim edilmeli.', routeProgress: 0.52,
+          signature: null, receiverName: null, rating: null, ratingComment: '',
+          timeline: [
+            { step: 1, title: 'Talep Alındı', done: true, time: '23.12 07:45' },
+            { step: 2, title: 'Yük Değerlendirildi', done: true, time: '23.12 08:00' },
+            { step: 3, title: 'Araç & Şoför Atandı', done: true, time: '23.12 08:15' },
+            { step: 4, title: 'Rota Planlandı', done: true, time: '23.12 08:25' },
+            { step: 5, title: 'Yolda (ROTAQ Takip)', done: true, time: '23.12 09:10' },
+            { step: 6, title: 'Teslim Edildi & Dijital Onay', done: false, time: '-' },
+          ],
+          messages: []
+        },
+        {
+          code: 'RTQ-1003', customer: 'Bursa Makine Parça', loadType: 'Sanayi Ürünleri',
+          origin: 'Gebze (Kocaeli)', dest: 'Nilüfer (Bursa)',
+          vehicleId: 'V3', driverId: 'S3', status: 'Gecikme Riski', etaDate: '23.12.2026 18:10', etaMin: 95,
+          priority: 'Hassas', notes: 'Ağır sanayi paletleri; sarsıntıya dikkat.', routeProgress: 0.35,
+          signature: null, receiverName: null, rating: null, ratingComment: '',
+          timeline: [
+            { step: 1, title: 'Talep Alındı', done: true, time: '22.12 16:20' },
+            { step: 2, title: 'Yük Değerlendirildi', done: true, time: '22.12 16:45' },
+            { step: 3, title: 'Araç & Şoför Atandı', done: true, time: '23.12 08:00' },
+            { step: 4, title: 'Rota Planlandı', done: true, time: '23.12 08:20' },
+            { step: 5, title: 'Yolda (ROTAQ Takip)', done: true, time: '23.12 09:40' },
+            { step: 6, title: 'Teslim Edildi & Dijital Onay', done: false, time: '-' },
+          ],
+          messages: [
+            { from: 'Yönetici', text: 'Araçta kısa süreli kontrol yapılıyor, güncel ETA 18:10.', time: '13:15' }
+          ]
+        },
+        {
+          code: 'RTQ-1004', customer: 'İstanbul E-Ticaret Depo', loadType: 'Üretim & Dağıtım',
+          origin: 'Hadımköy (Operasyon/Park)', dest: 'Çayırova (Kocaeli)',
+          vehicleId: 'V4', driverId: 'S4', status: 'Teslim Edildi', etaDate: '22.12.2026 15:00', etaMin: 0,
+          priority: 'Normal', notes: 'Depo sorumlusu teslim aldı.', routeProgress: 1,
+          signature: 'DEMO_SIGNED', receiverName: 'Selin Arslan', rating: 5, ratingComment: 'Zamanında ve hasarsız teslimat, takip ekranı çok kullanışlı.',
+          timeline: [
+            { step: 1, title: 'Talep Alındı', done: true, time: '22.12 08:00' },
+            { step: 2, title: 'Yük Değerlendirildi', done: true, time: '22.12 08:20' },
+            { step: 3, title: 'Araç & Şoför Atandı', done: true, time: '22.12 08:40' },
+            { step: 4, title: 'Rota Planlandı', done: true, time: '22.12 09:00' },
+            { step: 5, title: 'Yolda (ROTAQ Takip)', done: true, time: '22.12 09:30' },
+            { step: 6, title: 'Teslim Edildi & Dijital Onay', done: true, time: '22.12 14:52' },
+          ],
+          messages: []
+        }
+      ],
+
+      roadsideTickets: [
+        {
+          id: 'YY-701', vehicleId: 'V3', plate: '34 KRL 204', driverName: 'Emre Demir',
+          partner: 'Marmara 7/24 Oto Kurtarma', partnerPhone: '0850 000 72 24',
+          faultType: 'Lastik Patlaması', desc: 'Osmangazi çıkışı sonrası sağ arka lastikte hava kaybı, stepne değişimi gerekiyor.',
+          locationName: 'Osmangazi Köprüsü Civarı', coords: [40.66, 29.31],
+          companyNotified: true, stage: 'Yola Çıktım', // Talep Açıldı | Kabul Edildi | Yola Çıktım | Müdahale Ediliyor | Çözüldü
+          etaMin: 18, createdAt: '13:10', cost: null, durationMin: null,
+          media: [{ name: 'lastik_foto_demo.jpg', type: 'image', demoPlaceholder: true }],
+          unitCoords: [40.76, 29.38]
+        },
+        {
+          id: 'YY-702', vehicleId: 'V1', plate: '34 AST 101', driverName: 'Ahmet Yılmaz',
+          partner: 'Anadolu Mobil Servis A.Ş.', partnerPhone: '0850 000 44 12',
+          faultType: 'Akü Zayıflığı', desc: 'Kısa mola sonrası marş geç aldı, kontrol edildi ve akü yenilendi.',
+          locationName: 'Çayırova (Kocaeli)', coords: [40.8361, 29.3831],
+          companyNotified: true, stage: 'Çözüldü',
+          etaMin: 0, createdAt: '09:40', cost: 6200, durationMin: 35,
+          media: [],
+          unitCoords: [40.8361, 29.3831]
+        }
+      ],
+
+      serviceRequests: [
+        { id: 'SRV-301', vehicleId: 'V5', plate: '34 KRL 208', driverName: 'Yusuf Şahin', category: 'Şanzıman / Kavrama', priority: 'Yüksek', partner: 'Hadımköy Ağır Vasıta Servis', date: '23.12.2026', status: 'Serviste', cost: 18500, desc: 'Baskı balata seti yenilenmesi ve yol testi.' },
+        { id: 'SRV-302', vehicleId: 'V3', plate: '34 KRL 204', driverName: 'Emre Demir', category: 'Periyodik Bakım', priority: 'Normal', partner: 'Hadımköy Ağır Vasıta Servis', date: '28.12.2026', status: 'Onaylandı', cost: null, desc: 'Yağ, yakıt filtresi ve fren kontrolü.' },
+        { id: 'SRV-303', vehicleId: 'V1', plate: '34 AST 101', driverName: 'Ahmet Yılmaz', category: 'Muayene Hazırlık', priority: 'Normal', partner: 'Marmara Ekspertiz & Bakım', date: '05.01.2027', status: 'Beklemede', cost: null, desc: 'Genel far, fren ve emniyet donanımı kontrolü.' }
+      ],
+
+      expenses: [
+        { id: 'G-1', date: '22.12.2026', category: 'Yakıt', amount: 42500, plate: 'Tümü', note: 'Haftalık filo mazot alımı' },
+        { id: 'G-2', date: '20.12.2026', category: 'Periyodik Bakım', amount: 18500, plate: '34 KRL 208', note: 'Şanzıman / kavrama bakımı' },
+        { id: 'G-3', date: '18.12.2026', category: '7/24 Yol Yardım', amount: 6200, plate: '34 AST 101', note: 'YY-702 Akü takviye & değişim' },
+        { id: 'G-4', date: '10.12.2026', category: 'Lastik/Parça', amount: 14200, plate: '34 KRL 204', note: 'Arka takım lastik değişimi' },
+        { id: 'G-5', date: '04.12.2026', category: '7/24 Yol Yardım', amount: 11500, plate: '34 KRL 204', note: 'Motor soğutma müdahalesi' },
+        { id: 'G-6', date: '01.12.2026', category: 'Diğer', amount: 9800, plate: 'Tümü', note: 'HGS / köprü geçişleri' },
+      ],
+
+      monthlyActivity: [
+        { month: 'Tem', trips: 38, onTime: 92, maintenanceCost: 22000, roadsideCost: 8500 },
+        { month: 'Ağu', trips: 44, onTime: 94, maintenanceCost: 28500, roadsideCost: 6200 },
+        { month: 'Eyl', trips: 49, onTime: 91, maintenanceCost: 19000, roadsideCost: 14100 },
+        { month: 'Eki', trips: 53, onTime: 95, maintenanceCost: 24500, roadsideCost: 9800 },
+        { month: 'Kas', trips: 61, onTime: 96, maintenanceCost: 31000, roadsideCost: 12400 },
+        { month: 'Ara', trips: 66, onTime: 97, maintenanceCost: 32700, roadsideCost: 17700 },
+      ],
+
+      supportTickets: [
+        { id: 'DST-101', category: '7/24 Yol Yardım', subject: 'Fotoğraf yüklerken boyut sınırı', status: 'Yanıtlandı', date: '22.12.2026', priority: 'Normal' },
+        { id: 'DST-102', category: 'Üyelik & Deneme', subject: '1 aylık deneme süresi sonunda geçiş süreci', status: 'Açık', date: '23.12.2026', priority: 'Düşük' },
+      ],
+
+      aiMessages: [
+        {
+          role: 'ai',
+          text: 'Merhaba! Ben ROTAQ AI Teknik Destek Asistanı (DEMO). Platform kullanımı, 7/24 yol yardım akışı, yeni operasyon oluşturma, canlı filo verileri ("hangi araç en çok arıza veriyor?", "kaç açık yol yardım talebi var?") veya tek tip yıllık üyelik hakkında soru sorabilirsin.'
+        }
+      ],
+
+      notifications: [
+        { id: 'N1', text: 'YY-701: Marmara 7/24 Oto Kurtarma yola çıktı (34 KRL 204, ETA 18 dk).', time: '13:18', type: 'warning' },
+        { id: 'N2', text: '34 KRL 204 aracının periyodik bakımına 5 gün kaldı!', time: '09:30', type: 'danger' },
+        { id: 'N3', text: 'RTQ-1004 için müşteri 5 yıldızlı değerlendirme bıraktı.', time: 'Dün', type: 'success' },
+      ]
+    };
+
+    // Runtime handles
+    let fleetMap = null;
+    let mapMarkers = {};
+    let mapPolylines = {};
+    let chartInstances = [];
+    let pendingRoadsideMedia = [];
+
+    // =========================================================================
+    // 4. UTILITIES
+    // =========================================================================
+    function formatTL(val) {
+      return Number(val || 0).toLocaleString('tr-TR') + ' ₺';
+    }
+    function nowHHMM() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+    function addNotification(text, type = 'info') {
+      state.notifications.unshift({ id: 'N' + Date.now(), text, time: nowHHMM(), type });
+      updateNotifBadges();
+    }
+    function updateNotifBadges() {
+      const count = state.notifications.length;
+      const side = document.getElementById('sidebar-notif-count');
+      const dot = document.getElementById('mobile-notif-dot');
+      if (side) side.textContent = count;
+      if (dot) dot.classList.toggle('hidden', count === 0);
+    }
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-orangebrand text-white',
+        danger: 'bg-red-600 text-white',
+        info: 'bg-navy text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : type === 'danger' ? 'alert-triangle' : type === 'warning' ? 'bell-ring' : 'info'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      root.appendChild(el);
+      lucide.createIcons({ root: el });
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3600);
+    }
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      if (state.currentView === 'analytics') renderAnalyticsCharts();
+    }
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      sb.classList.toggle('-translate-x-full');
+      bd.classList.toggle('hidden');
+    }
+    function openModal(title, bodyHtml) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      const root = document.getElementById('modal-root');
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+      lucide.createIcons({ root: document.getElementById('modal-card') });
+    }
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+    }
+    function getVehicle(id) { return state.vehicles.find(v => v.id === id); }
+    function getDriver(id) { return state.drivers.find(d => d.id === id); }
+
+    function destroyCharts() {
+      chartInstances.forEach(c => { try { c.destroy(); } catch (e) {} });
+      chartInstances = [];
+    }
+
+    function updateSosBanner() {
+      const banner = document.getElementById('global-sos-banner');
+      if (state.sosAlert) {
+        banner.classList.remove('hidden');
+        document.getElementById('global-sos-text').textContent =
+          `ACİL SOS: ${state.sosAlert.plate} (${state.sosAlert.driverName}) — ${state.sosAlert.locationName} • Saat ${state.sosAlert.time}`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+    function resolveSos() {
+      state.sosAlert = null;
+      updateSosBanner();
+      addNotification('Acil SOS uyarısı yönetici tarafından kapatıldı.', 'success');
+      showToast('Acil SOS uyarısı kapatıldı.', 'success');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 4B. PERSISTENCE (localStorage) & ROLE SWITCHER
+    // =========================================================================
+    function saveState() {
+      try {
+        const clone = JSON.parse(JSON.stringify(state, (k, v) => {
+          if (k === 'simTimer' || k === 'simRunning') return undefined;
+          if (typeof v === 'string' && v.startsWith('blob:')) return '';
+          return v;
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          Object.keys(saved).forEach(k => {
+            if (k !== 'simTimer' && k !== 'simRunning') state[k] = saved[k];
+          });
+        }
+      } catch (e) {}
+    }
+
+    function resetDemoData() {
+      openModal('Demo Verilerini Sıfırla', `
+        <p class="text-xs text-slate-600 dark:text-slate-300">Tarayıcıda kayıtlı tüm demo değişiklikleri (yeni operasyonlar, servis talepleri, imzalar, öneriler) silinip başlangıç verilerine dönülsün mü?</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 transition">Vazgeç</button>
+          <button onclick="confirmResetDemoData()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition">Evet, Sıfırla</button>
+        </div>
+      `);
+    }
+
+    function confirmResetDemoData() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      location.reload();
+    }
+
+    function syncRoleDropdowns() {
+      const rs = document.getElementById('role-switcher');
+      const mrs = document.getElementById('mobile-role-switcher');
+      if (rs) rs.value = state.activeRole;
+      if (mrs) mrs.value = state.activeRole;
+    }
+
+    function setActiveRole(role) {
+      state.activeRole = role;
+      syncRoleDropdowns();
+      const allowedIds = NAV_GROUPS.flatMap(g => g.items).filter(it => it.roles.includes(role)).map(it => it.id);
+      if (!allowedIds.includes(state.currentView)) {
+        state.currentView = allowedIds[0] || 'overview';
+      }
+      saveState();
+      renderSidebar();
+      updateTopbar();
+      renderCurrentView();
+      const labels = { all: 'Tümü (DEMO)', manager: 'Yönetici', driver: 'Şoför', customer: 'Müşteri', roadside: 'Yol Yardım Ekibi' };
+      showToast(`Aktif rol değiştirildi: ${labels[role] || role}`, 'info');
+    }
+
+    // 5. SIDEBAR & VIEW SWITCHING
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      const openRoadside = state.roadsideTickets.filter(t => t.stage !== 'Çözüldü').length;
+      const pendingServices = state.serviceRequests.filter(s => s.status !== 'Tamamlandı').length;
+
+      nav.innerHTML = NAV_GROUPS.map(group => {
+        const visibleItems = group.items.filter(it => it.roles.includes(state.activeRole || 'all'));
+        if (!visibleItems.length) return '';
+        return `
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-bold tracking-wider text-slate-400">${group.label}</div>
+          <div class="space-y-1">
+            ${visibleItems.map(it => {
+              const active = state.currentView === it.id;
+              let badge = '';
+              if (it.id === 'roadside' && openRoadside > 0) badge = `<span class="ml-auto px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-orangebrand text-white">${openRoadside}</span>`;
+              if (it.id === 'service' && pendingServices > 0) badge = `<span class="ml-auto px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-tealbrand/80 text-white">${pendingServices}</span>`;
+              if (it.id === 'driver' && state.sosAlert) badge = `<span class="ml-auto w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>`;
+              return `
+                <button onclick="switchView('${it.id}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-[13px] font-medium transition ${active ? 'bg-tealbrand text-white shadow-sm' : 'text-slate-200 hover:bg-white/10'}">
+                  <i data-lucide="${it.icon}" class="w-4 h-4 shrink-0"></i>
+                  <span class="truncate">${it.title}</span>
+                  ${badge}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      }).join('');
+      lucide.createIcons({ root: nav });
+    }
+
+    function updateTopbar() {
+      const it = findNavItem(state.currentView);
+      document.getElementById('topbar-title').textContent = it.title;
+      const badgeHtml = `<i data-lucide="eye" class="w-3 h-3"></i> DEMO • ${it.roleLabel} görebilir`;
+      const tb = document.getElementById('topbar-role-badge');
+      tb.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${it.roleClass}`;
+      tb.innerHTML = badgeHtml;
+      const mb = document.getElementById('mobile-role-badge');
+      mb.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${it.roleClass}`;
+      mb.innerHTML = badgeHtml;
+      lucide.createIcons({ root: tb });
+      lucide.createIcons({ root: mb });
+    }
+
+    function switchView(id) {
+      state.currentView = id;
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (window.innerWidth < 1024 && !sb.classList.contains('-translate-x-full')) {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+      renderSidebar();
+      updateTopbar();
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCurrentView() {
+      destroyCharts();
+      if (fleetMap && state.currentView !== 'fleet') {
+        try { fleetMap.remove(); } catch (e) {}
+        fleetMap = null;
+        mapMarkers = {};
+        mapPolylines = {};
+      }
+      const main = document.getElementById('main-content');
+      switch (state.currentView) {
+        case 'overview': main.innerHTML = renderOverview(); break;
+        case 'operations': main.innerHTML = renderOperations(); break;
+        case 'fleet': main.innerHTML = renderFleet(); setTimeout(initFleetMap, 60); break;
+        case 'roadside': main.innerHTML = renderRoadside(); break;
+        case 'service': main.innerHTML = renderService(); break;
+        case 'driver': main.innerHTML = renderDriver(); break;
+        case 'customer': main.innerHTML = renderCustomer(); break;
+        case 'partners': main.innerHTML = renderPartners(); break;
+        case 'hr': main.innerHTML = renderHr(); break;
+        case 'analytics': main.innerHTML = renderAnalytics(); setTimeout(renderAnalyticsCharts, 60); break;
+        case 'support': main.innerHTML = renderSupport(); scrollAiChatBottom(); break;
+      }
+      lucide.createIcons({ root: main });
+      updateNotifBadges();
+      updateSosBanner();
+      saveState();
+    }
+
+    // =========================================================================
+    // 6. VIEW: OVERVIEW / VITRIN
+    // =========================================================================
+    function renderOverview() {
+      const openRoadside = state.roadsideTickets.filter(t => t.stage !== 'Çözüldü').length;
+      const activeTrips = state.shipments.filter(s => s.status !== 'Teslim Edildi').length;
+      const alertVehicles = state.vehicles.filter(v => v.nextMaintenanceDays <= 15 || v.inspectionDays <= 20 || v.insuranceDays <= 30).length;
+
+      return `
+      <div class="space-y-6 tab-fade">
+        <!-- Hero -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-navy-light to-tealbrand-dark text-white p-6 md:p-10 shadow-xl">
+          <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-orangebrand/20 blur-3xl"></div>
+          <div class="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-tealbrand/30 blur-3xl"></div>
+          <div class="relative z-10 max-w-3xl">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-teal-100 mb-4">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-orange-300"></i> ASTRA LOJİSTİK • TEK MERKEZDEN DİJİTAL YÖNETİM
+            </span>
+            <h2 class="text-2xl md:text-4xl font-extrabold leading-tight tracking-tight">
+              Filonuzu, Operasyonlarınızı ve <span class="text-orange-300">7/24 Yol Yardım</span> Sürecinizi Tek Ekranda Yönetin.
+            </h2>
+            <p class="mt-3 text-slate-200 text-sm md:text-base leading-relaxed">
+              ROTAQ; şoför, şirket yöneticisi, anlaşmalı yol yardım ekibi ve müşteriyi aynı akışta buluşturur. Arıza anında önce şirkete bildirim, ardından fotoğraf/video ile anlaşmalı ekibe anında çağrı yapılır.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-3">
+              <button onclick="openTrialModal()" class="px-5 py-2.5 rounded-xl bg-orangebrand hover:bg-orangebrand-dark text-white font-bold text-sm shadow-lg transition flex items-center gap-2">
+                <i data-lucide="rocket" class="w-4 h-4"></i> 1 Ay Ücretsiz Dene
+              </button>
+              <button onclick="switchView('driver')" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-semibold text-sm transition flex items-center gap-2">
+                <i data-lucide="wrench" class="w-4 h-4"></i> 7/24 Akışı Dene
+              </button>
+              <button onclick="switchView('support')" class="px-5 py-2.5 rounded-xl bg-tealbrand hover:bg-tealbrand-dark text-white font-semibold text-sm transition flex items-center gap-2">
+                <i data-lucide="bot" class="w-4 h-4"></i> AI Asistana Sor
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick Live Metrics -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-tealbrand transition" onclick="switchView('operations')">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500">Aktif Sefer <i data-lucide="truck" class="w-4 h-4 text-tealbrand"></i></div>
+            <div class="mt-2 text-2xl font-extrabold text-navy dark:text-white">${activeTrips}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Toplam ${state.shipments.length} sevkiyat (DEMO)</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-orangebrand transition" onclick="switchView('roadside')">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500">Açık 7/24 Çağrı <i data-lucide="wrench" class="w-4 h-4 text-orangebrand"></i></div>
+            <div class="mt-2 text-2xl font-extrabold text-orangebrand">${openRoadside}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Canlı müdahale takibi</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-red-400 transition" onclick="switchView('fleet')">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500">Bakım/Muayene Uyarısı <i data-lucide="alert-circle" class="w-4 h-4 text-red-500"></i></div>
+            <div class="mt-2 text-2xl font-extrabold text-red-600 dark:text-red-400">${alertVehicles}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${state.vehicles.length} araçlık demo filo</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-indigo-400 transition" onclick="switchView('analytics')">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500">Aralık Teslimat Oranı <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i></div>
+            <div class="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">%97</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Aylık faaliyet özeti</div>
+          </div>
+        </section>
+
+        <!-- Core Backbone: 7/24 Yol Yardım Flow -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-lg font-bold text-navy dark:text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-orangebrand"></i> ROTAQ'ın Bel Kemiği: 7/24 Yol Yardım Akışı</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Şoförün yolda kalma süresini en aza indiren 3 taraflı canlı koordinasyon sistemi.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">Uzun Vade Hedefi: Kendi Ekibimiz</span>
+          </div>
+          <div class="grid md:grid-cols-4 gap-4">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div class="w-7 h-7 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center mb-2">1</div>
+              <div class="font-bold text-sm">Önce Şirkete Bildirim</div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">Şoför sıkıntı yaşadığında ilk olarak şirket operasyon merkezine haber verir.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div class="w-7 h-7 rounded-full bg-tealbrand text-white text-xs font-bold flex items-center justify-center mb-2">2</div>
+              <div class="font-bold text-sm">Foto / Video veya Doğrudan Arama</div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">ROTAQ içinden anlaşmalı yol yardım firmasına fotoğraf/video yüklenir ya da tek tuşla aranır.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div class="w-7 h-7 rounded-full bg-orangebrand text-white text-xs font-bold flex items-center justify-center mb-2">3</div>
+              <div class="font-bold text-sm">Hızlı Müdahale & Takip</div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">Yol yardım ekibi kendi ekranından çağrıyı kabul eder, yola çıkar ve sorunu hızla çözer.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div class="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center mb-2">4</div>
+              <div class="font-bold text-sm">Otomatik Maliyet & Analiz</div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">Süre ve fatura otomatik olarak araç arıza geçmişine ve aylık analiz ekranına kaydedilir.</p>
+            </div>
+          </div>
+          <div class="mt-4 p-3.5 rounded-xl bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/40 dark:to-amber-950/30 border border-orange-200 dark:border-orange-800 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2.5">
+            <i data-lucide="compass" class="w-4 h-4 text-orangebrand shrink-0 mt-0.5"></i>
+            <span><strong>Çok İleri Hedefimiz:</strong> Başlangıçta anlaşmalı yol yardım firmalarıyla çalışıyoruz; işletme büyüdüğünde ve yeterli ölçeğe ulaştığında bu 7/24 yol yardım hizmetini doğrudan <strong>ASTRA LOJİSTİK</strong> bünyesinde kendi ekibimizle vermeyi hedefliyoruz.</span>
+          </div>
+        </section>
+
+        <!-- All Demo Modules Directory -->
+        <section>
+          <h3 class="text-base font-bold text-navy dark:text-white mb-3">Tüm Demo Modülleri & Erişim Yetkileri</h3>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${NAV_GROUPS.flatMap(g => g.items).filter(i => i.id !== 'overview').map(it => `
+              <button onclick="switchView('${it.id}')" class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-tealbrand hover:shadow-md transition flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-tealbrand"><i data-lucide="${it.icon}" class="w-5 h-5"></i></div>
+                  <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <div class="font-bold text-sm text-navy dark:text-white">${it.title}</div>
+                <span class="inline-flex w-fit items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${it.roleClass}">DEMO • ${it.roleLabel}</span>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Membership Banner -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="font-bold text-navy dark:text-white">Tek Tip Yıllık Üyelik Modeli</div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Yeni katılan lojistik işletmelerine <strong>1 ay ücretsiz deneme</strong> sunulur. Karmaşık paketler yerine tek tip yıllık üyelik ile tüm modüllere erişim sağlanır.</p>
+          </div>
+          <button onclick="openTrialModal()" class="px-4 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold transition">Ücretsiz Deneme Başvurusu</button>
+        </section>
+      </div>`;
+    }
+
+    function openTrialModal() {
+      openModal('1 Ay Ücretsiz Deneme Başvurusu', `
+        <p class="text-xs text-slate-500">ROTAQ, diğer lojistik işletmelerine 1 ay ücretsiz deneme ve ardından tek tip yıllık üyelik modeliyle sunulur (DEMO form).</p>
+        <form onsubmit="submitTrialForm(event)" class="space-y-3">
+          <div><label class="block text-xs font-semibold mb-1">İşletme Adı</label><input required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" placeholder="Örn: Yıldız Nakliyat" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Yetkili Adı</label><input required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" placeholder="Ad Soyad" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Telefon</label><input required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" placeholder="05XX XXX XX XX" /></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">E-posta</label><input type="email" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" placeholder="ornek@firma.com" /></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-orangebrand hover:bg-orangebrand-dark text-white font-bold text-sm transition">Deneme Talebini Gönder</button>
+        </form>
+      `);
+    }
+    function submitTrialForm(e) {
+      e.preventDefault();
+      closeModal();
+      showToast('1 aylık ücretsiz deneme talebiniz demo olarak alındı!', 'success');
+      addNotification('Yeni ROTAQ 1 ay ücretsiz deneme başvurusu oluşturuldu (DEMO).', 'success');
+    }
+
+    // =========================================================================
+    // 7. VIEW: OPERATIONS (OPERASYON OLUŞTUR)
+    // =========================================================================
+    function renderOperations() {
+      const locOpts = Object.keys(LOCATIONS).map(l => `<option value="${l}">${l}</option>`).join('');
+      const vehOpts = state.vehicles.map(v => `<option value="${v.id}">${v.plate} — ${v.model} (${v.status})</option>`).join('');
+      const drvOpts = state.drivers.map(d => `<option value="${d.id}">${d.name} (${d.status})</option>`).join('');
+
+      return `
+      <div class="grid lg:grid-cols-12 gap-6 tab-fade">
+        <!-- Create Operation Form -->
+        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+          <h2 class="text-base font-bold text-navy dark:text-white flex items-center gap-2 mb-1"><i data-lucide="plus-circle" class="w-5 h-5 text-tealbrand"></i> Yeni Operasyon Oluştur</h2>
+          <p class="text-xs text-slate-500 mb-4">Oluşturulan operasyon anında Filo Takibi, Şoför Modülü ve Müşteri Takip ekranına düşer.</p>
+          <form onsubmit="createOperation(event)" class="space-y-3 text-sm">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Müşteri / Firma Adı</label>
+              <input name="customer" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" placeholder="Örn: Trakya Gıda Dağıtım" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold mb-1">Yük Türü</label>
+                <select name="loadType" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Paletli Yük</option>
+                  <option>Sanayi Ürünleri</option>
+                  <option>Ambalajlı Ürün</option>
+                  <option>Üretim & Dağıtım</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Öncelik</label>
+                <select name="priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Normal</option>
+                  <option>Acil</option>
+                  <option>Hassas</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold mb-1">Çıkış Noktası</label>
+                <select name="origin" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">${locOpts}</select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Varış Noktası</label>
+                <select name="dest" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Gebze (Kocaeli)</option>
+                  <option>Nilüfer (Bursa)</option>
+                  <option>Tekirdağ (Süleymanpaşa)</option>
+                  <option>Çayırova (Kocaeli)</option>
+                  <option>Hadımköy (Operasyon/Park)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Araç / Plaka Ata</label>
+              <select name="vehicleId" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">${vehOpts}</select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Şoför Ata</label>
+              <select name="driverId" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">${drvOpts}</select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Tahmini Teslimat Tarihi & Saat</label>
+              <input name="etaDate" required value="24.12.2026 14:00" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Operasyon Notu</label>
+              <textarea name="notes" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" placeholder="Teslimat koşulları, rampa bilgisi vb."></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-tealbrand hover:bg-tealbrand-dark text-white font-bold shadow transition flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i> Operasyonu Oluştur ve Ata
+            </button>
+          </form>
+        </div>
+
+        <!-- Existing Operations Table -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base font-bold text-navy dark:text-white">Aktif & Tamamlanan Operasyonlar (${state.shipments.length})</h2>
+            <span class="text-xs text-slate-500">DEMO verisi</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                  <th class="py-2.5 pr-3">Kod</th>
+                  <th class="py-2.5 pr-3">Müşteri / Yük</th>
+                  <th class="py-2.5 pr-3">Güzergah</th>
+                  <th class="py-2.5 pr-3">Plaka / Şoför</th>
+                  <th class="py-2.5 pr-3">Durum</th>
+                  <th class="py-2.5">İşlem</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${state.shipments.map(s => {
+                  const v = getVehicle(s.vehicleId);
+                  const d = getDriver(s.driverId);
+                  const stClass = s.status === 'Teslim Edildi' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    : s.status === 'Gecikme Riski' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                    : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300';
+                  return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td class="py-3 pr-3 font-bold text-navy dark:text-teal-300">${s.code}</td>
+                      <td class="py-3 pr-3">
+                        <div class="font-semibold">${s.customer}</div>
+                        <div class="text-slate-500">${s.loadType} • ${s.priority}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-slate-600 dark:text-slate-300">${s.origin.split(' ')[0]} → ${s.dest.split(' ')[0]}</td>
+                      <td class="py-3 pr-3">
+                        <div class="font-semibold">${v ? v.plate : '-'}</div>
+                        <div class="text-slate-500">${d ? d.name : '-'}</div>
+                      </td>
+                      <td class="py-3 pr-3"><span class="px-2 py-0.5 rounded-full font-semibold ${stClass}">${s.status}</span></td>
+                      <td class="py-3">
+                        <button onclick="jumpToTrack('${s.code}')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-tealbrand hover:text-white font-semibold transition">Takip</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function createOperation(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const code = 'RTQ-' + (1001 + state.shipments.length);
+      const vId = fd.get('vehicleId');
+      const dId = fd.get('driverId');
+      const origin = fd.get('origin');
+      const dest = fd.get('dest');
+      const newShip = {
+        code,
+        customer: fd.get('customer'),
+        loadType: fd.get('loadType'),
+        priority: fd.get('priority'),
+        origin, dest,
+        vehicleId: vId,
+        driverId: dId,
+        status: 'Planlandı',
+        etaDate: fd.get('etaDate'),
+        etaMin: 90,
+        notes: fd.get('notes') || '',
+        routeProgress: 0.05,
+        signature: null, receiverName: null, rating: null, ratingComment: '',
+        timeline: [
+          { step: 1, title: 'Talep Alındı', done: true, time: 'Bugün ' + nowHHMM() },
+          { step: 2, title: 'Yük Değerlendirildi', done: true, time: 'Bugün ' + nowHHMM() },
+          { step: 3, title: 'Araç & Şoför Atandı', done: true, time: 'Bugün ' + nowHHMM() },
+          { step: 4, title: 'Rota Planlandı', done: true, time: 'Bugün ' + nowHHMM() },
+          { step: 5, title: 'Yolda (ROTAQ Takip)', done: false, time: '-' },
+          { step: 6, title: 'Teslim Edildi & Dijital Onay', done: false, time: '-' },
+        ],
+        messages: []
+      };
+      state.shipments.unshift(newShip);
+      ROUTES[code] = [LOCATIONS[origin] || LOCATIONS['Hadımköy (Operasyon/Park)'], LOCATIONS[dest] || LOCATIONS['Gebze (Kocaeli)']];
+      const v = getVehicle(vId);
+      if (v) v.status = 'Yolda';
+      addNotification(`Yeni operasyon oluşturuldu: ${code} (${newShip.customer}).`, 'success');
+      showToast(`${code} başarıyla oluşturuldu ve atandı!`, 'success');
+      renderCurrentView();
+    }
+
+    function jumpToTrack(code) {
+      state.selectedTrackCode = code;
+      switchView('customer');
+    }
+
+    // =========================================================================
+    // 8. VIEW: FLEET TRACKING (FİLO TAKİBİ, PLAKALAR, ŞOFÖRLER & CANLI HARİTA)
+    // =========================================================================
+    function renderFleet() {
+      return `
+      <div class="space-y-6 tab-fade">
+        <!-- Map Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-navy dark:text-white flex items-center gap-2"><i data-lucide="map-pin" class="w-5 h-5 text-tealbrand"></i> Canlı Filo & 7/24 Yol Yardım Haritası (Marmara)</h2>
+              <p class="text-xs text-slate-500">Simülasyonu başlattığınızda araçlar ve yola çıkan yol yardım ekibi rotada hareket eder, tahmini varış süresi (ETA) azalır.</p>
+            </div>
+            <button onclick="toggleSimulation()" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${state.simRunning ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-tealbrand hover:bg-tealbrand-dark text-white'}">
+              <i data-lucide="${state.simRunning ? 'square' : 'play'}" class="w-3.5 h-3.5"></i>
+              ${state.simRunning ? 'Simülasyonu Durdur' : 'Simülasyonu Başlat'}
+            </button>
+          </div>
+          <div id="fleet-map" class="w-full h-80 md:h-96 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100"></div>
+          <div class="mt-2.5 flex flex-wrap gap-4 text-[11px] text-slate-600 dark:text-slate-300">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-tealbrand inline-block"></span> Özmal Araç</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span> Kiralık Araç</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orangebrand inline-block"></span> 7/24 Yol Yardım Ekibi</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> Arıza / SOS Noktası</span>
+          </div>
+        </div>
+
+        <!-- Vehicles & Drivers Grid -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <h3 class="text-base font-bold text-navy dark:text-white mb-4">Araçlar, Plakalar, Şoförler & Bakım Uyarıları</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                  <th class="py-2.5 pr-3">Plaka / Araç</th>
+                  <th class="py-2.5 pr-3">Bağlı Şoför</th>
+                  <th class="py-2.5 pr-3">Durum & Konum</th>
+                  <th class="py-2.5 pr-3">Bakım / Muayene / Sigorta</th>
+                  <th class="py-2.5 pr-3">Arıza Geçmişi</th>
+                  <th class="py-2.5">İşlem</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${state.vehicles.map(v => {
+                  const d = getDriver(v.driverId);
+                  const ship = state.shipments.find(s => s.vehicleId === v.id && s.status !== 'Teslim Edildi');
+                  const maintBadge = v.nextMaintenanceDays <= 7 ? 'text-red-600 font-bold' : v.nextMaintenanceDays <= 20 ? 'text-orange-600 font-semibold' : 'text-emerald-600';
+                  const inspBadge = v.inspectionDays <= 20 ? 'text-red-600 font-bold' : 'text-slate-600 dark:text-slate-300';
+                  const insBadge = v.insuranceDays <= 30 ? 'text-orange-600 font-bold' : 'text-slate-600 dark:text-slate-300';
+                  const stClass = v.status === 'Yolda' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
+                    : v.status === 'Bakımda' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+                  return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td class="py-3 pr-3">
+                        <div class="font-extrabold text-sm text-navy dark:text-white">${v.plate}</div>
+                        <div class="text-slate-500">${v.model}</div>
+                        <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${v.ownership === 'Özmal' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'}">${v.ownership} • ${v.km.toLocaleString('tr-TR')} km</span>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-semibold">${d ? d.name : '-'}</div>
+                        <div class="text-slate-500">${d ? d.phone : ''}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <span class="px-2 py-0.5 rounded-full font-semibold ${stClass}">${v.status}</span>
+                        <div class="text-slate-500 mt-1">${v.location}</div>
+                        ${ship ? `<div class="text-[11px] font-semibold text-tealbrand mt-0.5">Sefer: ${ship.code} • ETA ${ship.etaMin} dk</div>` : ''}
+                      </td>
+                      <td class="py-3 pr-3 space-y-0.5">
+                        <div class="${maintBadge}">Bakım: ${v.nextMaintenanceDays === 0 ? 'BUGÜN' : v.nextMaintenanceDays + ' gün'}</div>
+                        <div class="${inspBadge}">Muayene: ${v.inspectionDays} gün</div>
+                        <div class="${insBadge}">Sigorta: ${v.insuranceDays} gün</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-bold ${v.faultHistory.length >= 3 ? 'text-red-600' : v.faultHistory.length >= 1 ? 'text-orange-600' : 'text-emerald-600'}">${v.faultHistory.length} kayıt</div>
+                        <div class="text-[11px] text-slate-500 truncate max-w-[160px]">${v.faultHistory[0] ? v.faultHistory[0].type : 'Sorun yok'}</div>
+                      </td>
+                      <td class="py-3">
+                        <button onclick="openVehicleDetailModal('${v.id}')" class="px-2.5 py-1.5 rounded-lg bg-navy hover:bg-navy-light text-white font-semibold transition">Detay</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function openVehicleDetailModal(vehicleId) {
+      const v = getVehicle(vehicleId);
+      const d = getDriver(v.driverId);
+      const totalCost = v.faultHistory.reduce((sum, f) => sum + (f.cost || 0), 0);
+      openModal(`${v.plate} — Araç & Arıza Geçmişi`, `
+        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
+          <div><span class="text-slate-500">Model:</span> <strong>${v.model}</strong></div>
+          <div><span class="text-slate-500">Sahiplik:</span> <strong>${v.ownership}</strong></div>
+          <div><span class="text-slate-500">Şoför:</span> <strong>${d ? d.name : '-'}</strong></div>
+          <div><span class="text-slate-500">Toplam Arıza Maliyeti:</span> <strong class="text-orangebrand">${formatTL(totalCost)}</strong></div>
+        </div>
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase text-slate-500">Arıza & Bakım Kayıtları (${v.faultHistory.length})</div>
+          ${v.faultHistory.length === 0 ? '<p class="text-xs text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-xl">Bu araçta kayıtlı arıza bulunmuyor.</p>' :
+            v.faultHistory.map(f => `
+              <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <div class="flex justify-between font-bold">
+                  <span>${f.type} <span class="font-normal text-slate-500">(${f.source})</span></span>
+                  <span class="text-orangebrand">${formatTL(f.cost)}</span>
+                </div>
+                <div class="text-slate-600 dark:text-slate-300 mt-1">${f.note}</div>
+                <div class="text-[10px] text-slate-400 mt-1">Tarih: ${f.date} • Müdahale/İşlem Süresi: ${f.durationMin} dk</div>
+              </div>
+            `).join('')
+          }
+        </div>
+      `);
+    }
+
+    function initFleetMap() {
+      const container = document.getElementById('fleet-map');
+      if (!container || typeof L === 'undefined') return;
+      fleetMap = L.map('fleet-map').setView([40.82, 28.95], 8);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © Esri', maxZoom: 18
+      }).addTo(fleetMap);
+
+      // Fixed HQ & Ops hubs
+      L.circleMarker(LOCATIONS['Saraçhane (Merkez Ofis)'], { radius: 6, color: '#0F2744', fillColor: '#0F2744', fillOpacity: 1 })
+        .bindPopup('<b>ASTRA LOJİSTİK Merkez Ofis</b><br>Saraçhane, İstanbul').addTo(fleetMap);
+      L.circleMarker(LOCATIONS['Hadımköy (Operasyon/Park)'], { radius: 6, color: '#0E9AA7', fillColor: '#0E9AA7', fillOpacity: 1 })
+        .bindPopup('<b>Operasyon & Araç Park Alanı</b><br>Hadımköy, İstanbul').addTo(fleetMap);
+
+      refreshMapMarkers();
+      setTimeout(() => { if (fleetMap) fleetMap.invalidateSize(); }, 200);
+    }
+
+    function refreshMapMarkers() {
+      if (!fleetMap) return;
+      Object.values(mapMarkers).forEach(m => fleetMap.removeLayer(m));
+      Object.values(mapPolylines).forEach(p => fleetMap.removeLayer(p));
+      mapMarkers = {};
+      mapPolylines = {};
+
+      // Route lines
+      state.shipments.filter(s => s.status !== 'Teslim Edildi').forEach(s => {
+        const pts = ROUTES[s.code];
+        if (pts && pts.length > 1) {
+          mapPolylines[s.code] = L.polyline(pts, { color: '#0E9AA7', weight: 3, opacity: 0.6, dashArray: '6,6' }).addTo(fleetMap);
+        }
+      });
+
+      // Vehicles
+      state.vehicles.forEach(v => {
+        const d = getDriver(v.driverId);
+        const color = v.ownership === 'Özmal' ? '#0E9AA7' : '#6366F1';
+        const marker = L.circleMarker(v.coords, {
+          radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.95
+        }).bindPopup(`<b>${v.plate}</b> (${v.ownership})<br>Şoför: ${d ? d.name : '-'}<br>Durum: ${v.status}<br>Konum: ${v.location}`);
+        marker.addTo(fleetMap);
+        mapMarkers[v.id] = marker;
+      });
+
+      // Active Roadside units
+      state.roadsideTickets.filter(t => t.stage !== 'Çözüldü').forEach(t => {
+        const incident = L.circleMarker(t.coords, { radius: 10, color: '#ffffff', weight: 2, fillColor: '#DC2626', fillOpacity: 0.9 })
+          .bindPopup(`<b>7/24 Arıza (${t.id})</b><br>${t.plate} — ${t.faultType}<br>Aşama: ${t.stage}`).addTo(fleetMap);
+        mapMarkers['INC_' + t.id] = incident;
+
+        const unit = L.circleMarker(t.unitCoords || t.coords, { radius: 8, color: '#ffffff', weight: 2, fillColor: '#E67E22', fillOpacity: 1 })
+          .bindPopup(`<b>${t.partner}</b><br>ETA: ${t.etaMin} dk (${t.stage})`).addTo(fleetMap);
+        unit.addTo(fleetMap);
+        mapMarkers['UNIT_' + t.id] = unit;
+      });
+    }
+
+    function toggleSimulation() {
+      state.simRunning = !state.simRunning;
+      const btn = document.getElementById('topbar-sim-btn');
+      const pill = document.getElementById('sim-status-pill');
+      if (state.simRunning) {
+        if (btn) btn.innerHTML = `<i data-lucide="square" class="w-3.5 h-3.5"></i> Simülasyonu Durdur`;
+        if (pill) pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Simülasyon Çalışıyor`;
+        showToast('Canlı konum ve ETA simülasyonu başlatıldı.', 'success');
+        state.simTimer = setInterval(runSimTick, 1800);
+      } else {
+        clearInterval(state.simTimer);
+        state.simTimer = null;
+        if (btn) btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i> Canlı Simülasyon`;
+        if (pill) pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Simülasyon Durgun`;
+        showToast('Simülasyon durduruldu.', 'info');
+      }
+      if (btn) lucide.createIcons({ root: btn });
+      if (state.currentView === 'fleet') renderCurrentView();
+    }
+
+    function runSimTick() {
+      state.simTick++;
+      // Move active shipments along routes & decrement ETA
+      state.shipments.forEach(s => {
+        if (s.status !== 'Teslim Edildi') {
+          const pts = ROUTES[s.code];
+          if (pts && pts.length > 1) {
+            s.routeProgress = Math.min(0.98, s.routeProgress + 0.04);
+            const segCount = pts.length - 1;
+            const scaled = s.routeProgress * segCount;
+            const idx = Math.min(segCount - 1, Math.floor(scaled));
+            const frac = scaled - idx;
+            const lat = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac;
+            const lng = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac;
+            const v = getVehicle(s.vehicleId);
+            if (v) v.coords = [lat, lng];
+          }
+          if (s.etaMin > 3) s.etaMin = Math.max(2, s.etaMin - 3);
+        }
+      });
+
+      // Move roadside assistance unit closer to incident
+      state.roadsideTickets.forEach(t => {
+        if (t.stage === 'Yola Çıktım' && t.etaMin > 0) {
+          t.etaMin = Math.max(0, t.etaMin - 3);
+          t.unitCoords = [
+            t.unitCoords[0] + (t.coords[0] - t.unitCoords[0]) * 0.25,
+            t.unitCoords[1] + (t.coords[1] - t.unitCoords[1]) * 0.25,
+          ];
+          if (t.etaMin === 0) {
+            t.stage = 'Müdahale Ediliyor';
+            addNotification(`${t.id}: ${t.partner} olay yerine ulaştı, müdahale başladı!`, 'warning');
+            showToast(`${t.partner} olay yerine ulaştı (${t.plate})!`, 'warning');
+          }
+        }
+      });
+
+      if (fleetMap) refreshMapMarkers();
+    }
+
+    // =========================================================================
+    // 9. VIEW: 7/24 ROADSIDE ASSISTANCE PARTNER MODULE (4. MODÜL)
+    // =========================================================================
+    function renderRoadside() {
+      const stages = ['Talep Açıldı', 'Kabul Edildi', 'Yola Çıktım', 'Müdahale Ediliyor', 'Çözüldü'];
+      return `
+      <div class="space-y-6 tab-fade">
+        <div class="bg-gradient-to-r from-orangebrand to-amber-500 text-white rounded-2xl p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold flex items-center gap-2"><i data-lucide="wrench" class="w-5 h-5"></i> 7/24 Anlaşmalı Yol Yardım Ekibi Paneli</h2>
+            <p class="text-xs text-orange-50 mt-1">Şoförün ROTAQ üzerinden fotoğraf/video ile gönderdiği çağrılar buraya düşer. İleride bu hizmet doğrudan ASTRA LOJİSTİK bünyesine alındığında aynı ekran kullanılacaktır.</p>
+          </div>
+          <a href="tel:08500007224" class="px-4 py-2 rounded-xl bg-white text-orange-700 text-xs font-extrabold flex items-center gap-1.5 hover:bg-orange-50 transition">
+            <i data-lucide="phone-call" class="w-4 h-4"></i> Merkez: 0850 000 72 24
+          </a>
+        </div>
+
+        <div class="grid gap-4">
+          ${state.roadsideTickets.map(t => {
+            const curIdx = stages.indexOf(t.stage);
+            const isDone = t.stage === 'Çözüldü';
+            return `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border ${isDone ? 'border-emerald-200 dark:border-emerald-800' : 'border-orange-200 dark:border-orange-800'} shadow-sm space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-base text-navy dark:text-white">${t.id} • ${t.plate}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'}">${t.stage}</span>
+                    ${t.companyNotified ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">✓ Şirket Ön-Bildirimi Onaylı</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    <strong>Arıza:</strong> ${t.faultType} • <strong>Şoför:</strong> ${t.driverName} • <strong>Konum:</strong> ${t.locationName} • <strong>Saat:</strong> ${t.createdAt}
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">${t.desc}</p>
+                </div>
+                <div class="flex flex-col items-end gap-1 text-xs">
+                  <span class="font-semibold text-navy dark:text-white">${t.partner}</span>
+                  ${!isDone ? `<span class="text-orangebrand font-bold">Tahmini Varış: ${t.etaMin} dk</span>` : `<span class="text-emerald-600 font-bold">Süre: ${t.durationMin} dk • Maliyet: ${formatTL(t.cost)}</span>`}
+                  <a href="tel:${t.partnerPhone.replace(/\s+/g, '')}" class="text-tealbrand hover:underline flex items-center gap-1"><i data-lucide="phone" class="w-3 h-3"></i> ${t.partnerPhone}</a>
+                </div>
+              </div>
+
+              <!-- Uploaded Media Previews -->
+              ${t.media && t.media.length > 0 ? `
+                <div class="flex flex-wrap gap-2">
+                  ${t.media.map(m => m.url ? (
+                    m.type.startsWith('video')
+                      ? `<video src="${m.url}" controls class="h-24 w-36 object-cover rounded-xl border border-slate-200 dark:border-slate-700"></video>`
+                      : `<img src="${m.url}" alt="${m.name}" class="h-24 w-32 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />`
+                  ) : `
+                    <div class="h-20 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-600 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                      <i data-lucide="image" class="w-4 h-4 text-orangebrand"></i> ${m.name} (DEMO)
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <!-- Progress Steps -->
+              <div class="grid grid-cols-5 gap-1.5 text-center text-[10px]">
+                ${stages.map((st, idx) => `
+                  <div class="p-1.5 rounded-lg font-semibold ${idx <= curIdx ? (isDone ? 'bg-emerald-600 text-white' : 'bg-orangebrand text-white') : 'bg-slate-100 dark:bg-slate-800 text-slate-400'}">${st}</div>
+                `).join('')}
+              </div>
+
+              <!-- Actions -->
+              ${!isDone ? `
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button onclick="advanceRoadside('${t.id}')" class="px-4 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-bold transition flex items-center gap-1.5">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    ${t.stage === 'Müdahale Ediliyor' ? 'Çözüldü & Maliyet Gir' : 'Sonraki Aşamaya Geç'}
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+            `;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    function advanceRoadside(ticketId) {
+      const t = state.roadsideTickets.find(x => x.id === ticketId);
+      if (!t) return;
+      const stages = ['Talep Açıldı', 'Kabul Edildi', 'Yola Çıktım', 'Müdahale Ediliyor', 'Çözüldü'];
+      const idx = stages.indexOf(t.stage);
+      if (idx === 3) {
+        openModal(`${t.id} — Müdahale Sonucu & Maliyet Kaydı`, `
+          <p class="text-xs text-slate-500">Girilen maliyet ve süre otomatik olarak <strong>${t.plate}</strong> aracının arıza geçmişine ve <strong>Analiz & Raporlar</strong> ekranına düşer.</p>
+          <form onsubmit="completeRoadside(event, '${t.id}')" class="space-y-3 text-sm">
+            <div><label class="block text-xs font-semibold mb-1">Müdahale Süresi (dakika)</label><input name="durationMin" type="number" min="1" required value="40" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Toplam Yol Yardım Maliyeti (₺)</label><input name="cost" type="number" min="0" required value="4500" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Yapılan İşlem Notu</label><textarea name="note" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent">Sorun yerinde giderildi, araç güvenle yola devam etti.</textarea></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Kaydı Kapat ve Analize Aktar</button>
+          </form>
+        `);
+        return;
+      }
+      if (idx < 3) {
+        t.stage = stages[idx + 1];
+        if (t.stage === 'Yola Çıktım') t.etaMin = 20;
+        addNotification(`${t.id} (${t.plate}) aşaması güncellendi: ${t.stage}.`, 'warning');
+        showToast(`${t.id}: ${t.stage}`, 'success');
+        renderCurrentView();
+      }
+    }
+
+    function completeRoadside(e, ticketId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const t = state.roadsideTickets.find(x => x.id === ticketId);
+      if (!t) return;
+      t.stage = 'Çözüldü';
+      t.etaMin = 0;
+      t.durationMin = Number(fd.get('durationMin'));
+      t.cost = Number(fd.get('cost'));
+      const note = fd.get('note');
+
+      // Sync to vehicle fault history
+      const v = getVehicle(t.vehicleId);
+      if (v) {
+        v.faultHistory.unshift({ date: '23.12.2026', type: t.faultType, cost: t.cost, durationMin: t.durationMin, source: '7/24 Yol Yardım', note });
+      }
+      // Sync to expenses
+      state.expenses.unshift({ id: 'G-' + Date.now(), date: '23.12.2026', category: '7/24 Yol Yardım', amount: t.cost, plate: t.plate, note: `${t.id} ${t.faultType}` });
+      // Sync to December monthly activity
+      const dec = state.monthlyActivity[state.monthlyActivity.length - 1];
+      if (dec) dec.roadsideCost += t.cost;
+
+      closeModal();
+      addNotification(`${t.id} çözüldü (${formatTL(t.cost)}, ${t.durationMin} dk) ve Analiz'e aktarıldı.`, 'success');
+      showToast('Kayıt kapatıldı ve araç/maliyet analizlerine işlendi!', 'success');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 10. VIEW: SERVICE REQUESTS (SERVİS TALEBİ EKRANI)
+    // =========================================================================
+    function renderService() {
+      const vehOpts = state.vehicles.map(v => `<option value="${v.id}">${v.plate} — ${v.model}</option>`).join('');
+      return `
+      <div class="grid lg:grid-cols-12 gap-6 tab-fade">
+        <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+          <h2 class="text-base font-bold text-navy dark:text-white flex items-center gap-2 mb-1"><i data-lucide="clipboard-plus" class="w-5 h-5 text-tealbrand"></i> Yeni Servis Talebi Aç</h2>
+          <p class="text-xs text-slate-500 mb-4">Planlı bakım, lastik, yağ değişimi ve muayene hazırlık talepleri için kullanılır.</p>
+          <form onsubmit="createServiceRequest(event)" class="space-y-3 text-sm">
+            <div><label class="block text-xs font-semibold mb-1">Araç / Plaka</label><select name="vehicleId" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">${vehOpts}</select></div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Servis Kategorisi</label>
+              <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <option>Periyodik Bakım</option>
+                <option>Lastik Değişimi</option>
+                <option>Fren & Süspansiyon</option>
+                <option>Muayene Hazırlık</option>
+                <option>Elektrik / Aydınlatma</option>
+                <option>Şanzıman / Kavrama</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold mb-1">Öncelik</label>
+                <select name="priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Normal</option><option>Yüksek</option><option>Düşük</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Planlanan Tarih</label>
+                <input name="date" required value="30.12.2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Anlaşmalı Servis</label>
+              <select name="partner" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <option>Hadımköy Ağır Vasıta Servis</option>
+                <option>Marmara Ekspertiz & Bakım</option>
+                <option>Kocaeli Dizel & Fren Merkezi</option>
+              </select>
+            </div>
+            <div><label class="block text-xs font-semibold mb-1">Açıklama</label><textarea name="desc" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" placeholder="Yapılacak işlemi kısaca yazın"></textarea></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-tealbrand hover:bg-tealbrand-dark text-white font-bold transition">Servis Talebini Kaydet</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <h2 class="text-base font-bold text-navy dark:text-white mb-4">Servis Talepleri (${state.serviceRequests.length})</h2>
+          <div class="space-y-3">
+            ${state.serviceRequests.map(s => {
+              const stClass = s.status === 'Tamamlandı' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                : s.status === 'Serviste' ? 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'
+                : s.status === 'Onaylandı' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+              return `
+                <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-bold text-sm text-navy dark:text-white">${s.id} • ${s.plate}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stClass}">${s.status}</span>
+                      <span class="text-[11px] text-slate-500">${s.category} • ${s.priority}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${s.desc}</p>
+                    <div class="text-[11px] text-slate-400 mt-1">Anlaşmalı Servis: ${s.partner} • Tarih: ${s.date} ${s.cost ? '• Maliyet: ' + formatTL(s.cost) : ''}</div>
+                  </div>
+                  ${s.status !== 'Tamamlandı' ? `
+                    <button onclick="advanceService('${s.id}')" class="px-3 py-1.5 rounded-lg bg-navy hover:bg-navy-light text-white text-xs font-semibold transition">
+                      ${s.status === 'Serviste' ? 'Tamamla & Maliyet Gir' : 'Durum İlerlet'}
+                    </button>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function createServiceRequest(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const v = getVehicle(fd.get('vehicleId'));
+      const d = v ? getDriver(v.driverId) : null;
+      const id = 'SRV-' + (301 + state.serviceRequests.length);
+      state.serviceRequests.unshift({
+        id, vehicleId: v.id, plate: v.plate, driverName: d ? d.name : '-',
+        category: fd.get('category'), priority: fd.get('priority'),
+        partner: fd.get('partner'), date: fd.get('date'),
+        status: 'Beklemede', cost: null, desc: fd.get('desc')
+      });
+      addNotification(`Yeni servis talebi açıldı: ${id} (${v.plate}).`, 'info');
+      showToast(`${id} servis talebi oluşturuldu!`, 'success');
+      renderCurrentView();
+    }
+
+    function advanceService(id) {
+      const s = state.serviceRequests.find(x => x.id === id);
+      if (!s) return;
+      const flow = ['Beklemede', 'Onaylandı', 'Serviste', 'Tamamlandı'];
+      const idx = flow.indexOf(s.status);
+      if (idx === 2) {
+        openModal(`${s.id} — Servis Tamamlama & Maliyet`, `
+          <form onsubmit="completeService(event, '${s.id}')" class="space-y-3 text-sm">
+            <div><label class="block text-xs font-semibold mb-1">Servis Maliyeti (₺)</label><input name="cost" type="number" min="0" required value="7500" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" /></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Tamamla ve Giderlere Ekle</button>
+          </form>
+        `);
+        return;
+      }
+      if (idx < 2) {
+        s.status = flow[idx + 1];
+        showToast(`${s.id} durumu: ${s.status}`, 'success');
+        renderCurrentView();
+      }
+    }
+
+    function completeService(e, id) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const s = state.serviceRequests.find(x => x.id === id);
+      if (!s) return;
+      s.status = 'Tamamlandı';
+      s.cost = Number(fd.get('cost'));
+      const v = getVehicle(s.vehicleId);
+      if (v) v.faultHistory.unshift({ date: '23.12.2026', type: s.category, cost: s.cost, durationMin: 120, source: 'Planlı Servis', note: s.desc });
+      state.expenses.unshift({ id: 'G-' + Date.now(), date: '23.12.2026', category: 'Periyodik Bakım', amount: s.cost, plate: s.plate, note: `${s.id} ${s.category}` });
+      const dec = state.monthlyActivity[state.monthlyActivity.length - 1];
+      if (dec) dec.maintenanceCost += s.cost;
+      closeModal();
+      showToast(`${s.id} tamamlandı ve Analiz'e işlendi!`, 'success');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 11. VIEW: DRIVER MODULE (ŞOFÖR MODÜLÜ + 7/24 + SOS + İMZA)
+    // =========================================================================
+    function renderDriver() {
+      const driver = getDriver(state.selectedDriverId) || state.drivers[0];
+      const vehicle = getVehicle(driver.vehicleId);
+      const myTrips = state.shipments.filter(s => s.driverId === driver.id);
+      const myTickets = state.roadsideTickets.filter(t => t.driverName === driver.name);
+
+      return `
+      <div class="space-y-6 tab-fade">
+        <!-- Driver selector + SOS -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-full bg-navy text-white flex items-center justify-center font-bold">${driver.name.split(' ').map(x=>x[0]).join('')}</div>
+            <div>
+              <select onchange="state.selectedDriverId = this.value; renderCurrentView();" class="font-bold text-navy dark:text-white bg-transparent border-b border-slate-300 dark:border-slate-700 pb-0.5 text-sm">
+                ${state.drivers.map(d => `<option value="${d.id}" ${d.id === driver.id ? 'selected' : ''}>${d.name}</option>`).join('')}
+              </select>
+              <div class="text-xs text-slate-500 mt-0.5">Araç: <strong>${vehicle ? vehicle.plate : '-'}</strong> • ${vehicle ? vehicle.model : ''}</div>
+            </div>
+          </div>
+          <button onclick="triggerSos()" class="sos-pulse px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm flex items-center gap-2 transition">
+            <i data-lucide="siren" class="w-5 h-5"></i> TEK TUŞ ACİL SOS / KAZA
+          </button>
+        </div>
+
+        <!-- 7/24 Roadside Assistance Hero Card -->
+        <div class="bg-gradient-to-br from-navy to-tealbrand-dark text-white rounded-2xl p-6 shadow-lg">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="max-w-xl">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orangebrand text-[11px] font-bold mb-2">7/24 YOL YARDIM</span>
+              <h2 class="text-xl font-extrabold">Yolda Bir Sıkıntı mı Var?</h2>
+              <p class="text-xs text-slate-200 mt-1 leading-relaxed">
+                Akış: <strong>1)</strong> Önce şirkete bildirim onayı verin. <strong>2)</strong> Fotoğraf veya video ekleyerek anlaşmalı yol yardım firmasına çağrı açın ya da doğrudan arayın.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              <button onclick="openRoadsideWizard()" class="px-4 py-2.5 rounded-xl bg-orangebrand hover:bg-orangebrand-dark text-white text-xs font-extrabold flex items-center gap-2 shadow transition">
+                <i data-lucide="camera" class="w-4 h-4"></i> Foto / Video ile Çağır
+              </button>
+              <a href="tel:08500007224" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center gap-2 transition">
+                <i data-lucide="phone-call" class="w-4 h-4"></i> Doğrudan Ara
+              </a>
+            </div>
+          </div>
+          ${myTickets.length > 0 ? `
+            <div class="mt-4 pt-4 border-t border-white/15 grid sm:grid-cols-2 gap-3">
+              ${myTickets.map(t => `
+                <div class="p-3 rounded-xl bg-white/10 text-xs flex justify-between items-center">
+                  <div>
+                    <div class="font-bold">${t.id} • ${t.faultType}</div>
+                    <div class="text-slate-200">${t.partner}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-orangebrand font-bold text-[10px]">${t.stage}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Assigned Trips -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-navy dark:text-white">Atanan Seferlerim (${myTrips.length})</h3>
+            <button onclick="switchView('service')" class="text-xs font-semibold text-tealbrand hover:underline flex items-center gap-1"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> Planlı Servis Talebi Aç</button>
+          </div>
+          ${myTrips.length === 0 ? `<p class="text-xs text-slate-500 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl">Şu an bu şoföre atanmış aktif sefer bulunmuyor.</p>` :
+            `<div class="space-y-3">
+              ${myTrips.map(s => `
+                <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-extrabold text-sm text-navy dark:text-white">${s.code}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">${s.status}</span>
+                    </div>
+                    <div class="text-xs text-slate-600 dark:text-slate-300 mt-1"><strong>${s.customer}</strong> • ${s.loadType}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${s.origin} → ${s.dest} • ETA: ${s.etaDate}</div>
+                    ${s.notes ? `<div class="text-[11px] text-orangebrand mt-1">Not: ${s.notes}</div>` : ''}
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    ${s.status !== 'Teslim Edildi' ? `
+                      <button onclick="openSignatureModal('${s.code}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> İmza ile Teslim Et
+                      </button>
+                      <button onclick="reportDelay('${s.code}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold transition">Gecikme Bildir</button>
+                    ` : `<span class="text-xs font-bold text-emerald-600 flex items-center gap-1"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Teslim Edildi</span>`}
+                  </div>
+                </div>
+              `).join('')}
+            </div>`
+          }
+        </div>
+      </div>`;
+    }
+
+    function triggerSos() {
+      const driver = getDriver(state.selectedDriverId);
+      const v = getVehicle(driver.vehicleId);
+      state.sosAlert = {
+        id: 'SOS-' + Date.now(),
+        driverName: driver.name,
+        plate: v ? v.plate : '-',
+        locationName: v ? v.location : 'Marmara Bölgesi',
+        coords: v ? v.coords : [40.82, 28.95],
+        time: nowHHMM()
+      };
+      updateSosBanner();
+      addNotification(`ACİL SOS! ${v ? v.plate : ''} (${driver.name}) acil durum / kaza bildirimi gönderdi.`, 'danger');
+      showToast('ACİL SOS uyarı sinyali merkeze ve 7/24 ekibe iletildi!', 'danger');
+      renderSidebar();
+    }
+
+    function reportDelay(code) {
+      const s = state.shipments.find(x => x.code === code);
+      if (!s) return;
+      s.status = 'Gecikme Riski';
+      s.etaMin += 25;
+      addNotification(`${code} için şoför gecikme bildirimi gönderdi (+25 dk).`, 'warning');
+      showToast(`${code} gecikme bildirimi şirkete iletildi.`, 'warning');
+      renderCurrentView();
+    }
+
+    function openRoadsideWizard() {
+      pendingRoadsideMedia = [];
+      const driver = getDriver(state.selectedDriverId);
+      const v = getVehicle(driver.vehicleId);
+      openModal('7/24 Yol Yardım Çağrısı Oluştur', `
+        <form onsubmit="submitRoadsideCall(event)" class="space-y-3 text-sm">
+          <div class="p-3 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-xs">
+            <label class="flex items-start gap-2 cursor-pointer font-semibold text-orange-900 dark:text-orange-200">
+              <input type="checkbox" required checked class="mt-0.5 accent-orangebrand" />
+              <span>Önce şirketi (ASTRA LOJİSTİK operasyon merkezi) bilgilendirdim.</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Araç</label><input readonly value="${v ? v.plate : '-'}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" /></div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Arıza Türü</label>
+              <select name="faultType" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                <option>Lastik Patlaması</option>
+                <option>Akü Zayıflığı</option>
+                <option>Motor Soğutma</option>
+                <option>Çekici Gerekiyor</option>
+                <option>Elektrik / Aydınlatma</option>
+                <option>Fren Sistemi</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Anlaşmalı Yol Yardım Firması</label>
+            <select name="partner" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+              <option>Marmara 7/24 Oto Kurtarma</option>
+              <option>Anadolu Mobil Servis A.Ş.</option>
+              <option>Trakya Gezici Lastik & Yol Yardım</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Arıza Fotoğrafı veya Videosu Yükle</label>
+            <input type="file" accept="image/*,video/*" multiple onchange="handleRoadsideFiles(this)" class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-tealbrand file:text-white file:font-semibold" />
+            <div id="wizard-media-preview" class="mt-2 flex flex-wrap gap-2"></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Açıklama</label><textarea name="desc" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-xs" placeholder="Arızayı ve bulunduğunuz şeridi kısaca tarif edin."></textarea></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-orangebrand hover:bg-orangebrand-dark text-white font-extrabold transition">Yol Yardım Çağrısını Gönder</button>
+        </form>
+      `);
+    }
+
+    function handleRoadsideFiles(input) {
+      const preview = document.getElementById('wizard-media-preview');
+      if (!preview) return;
+      pendingRoadsideMedia = [];
+      preview.innerHTML = '';
+      Array.from(input.files || []).forEach(file => {
+        const url = URL.createObjectURL(file);
+        pendingRoadsideMedia.push({ name: file.name, type: file.type, url });
+        const el = file.type.startsWith('video')
+          ? `<video src="${url}" class="h-16 w-24 object-cover rounded-lg border"></video>`
+          : `<img src="${url}" class="h-16 w-20 object-cover rounded-lg border" />`;
+        preview.innerHTML += el;
+      });
+    }
+
+    function submitRoadsideCall(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const driver = getDriver(state.selectedDriverId);
+      const v = getVehicle(driver.vehicleId);
+      const id = 'YY-' + (701 + state.roadsideTickets.length);
+      state.roadsideTickets.unshift({
+        id, vehicleId: v.id, plate: v.plate, driverName: driver.name,
+        partner: fd.get('partner'), partnerPhone: '0850 000 72 24',
+        faultType: fd.get('faultType'), desc: fd.get('desc'),
+        locationName: v.location, coords: [...v.coords],
+        companyNotified: true, stage: 'Talep Açıldı', etaMin: 25, createdAt: nowHHMM(),
+        cost: null, durationMin: null, media: [...pendingRoadsideMedia],
+        unitCoords: [v.coords[0] + 0.08, v.coords[1] - 0.06]
+      });
+      closeModal();
+      addNotification(`Yeni 7/24 çağrı açıldı: ${id} (${v.plate} — ${fd.get('faultType')}).`, 'warning');
+      showToast(`${id} anlaşmalı yol yardım ekibine iletildi!`, 'success');
+      renderSidebar();
+      renderCurrentView();
+    }
+
+    function openSignatureModal(code) {
+      openModal(`${code} — Dijital Teslimat Onayı & İmza`, `
+        <form onsubmit="saveDeliverySignature(event, '${code}')" class="space-y-3 text-sm">
+          <div><label class="block text-xs font-semibold mb-1">Teslim Alan Kişi Adı</label><input name="receiverName" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" placeholder="Örn: Ayşe Demir" /></div>
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs font-semibold">Teslimat İmzası (Fare veya parmakla çizin)</label>
+              <button type="button" onclick="clearSigPad()" class="text-[11px] text-tealbrand hover:underline">Temizle</button>
+            </div>
+            <canvas id="sig-pad" width="480" height="160" class="w-full h-40 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white touch-none cursor-crosshair"></canvas>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Teslimatı Tamamla & İmzayı Kaydet</button>
+        </form>
+      `);
+      setTimeout(initSigPad, 50);
+    }
+
+    let sigCanvas = null, sigCtx = null, sigDrawing = false, sigHasInk = false;
+    function initSigPad() {
+      sigCanvas = document.getElementById('sig-pad');
+      if (!sigCanvas) return;
+      sigCtx = sigCanvas.getContext('2d');
+      sigCtx.strokeStyle = '#0F2744';
+      sigCtx.lineWidth = 2.5;
+      sigCtx.lineCap = 'round';
+      sigHasInk = false;
+      const pos = (ev) => {
+        const rect = sigCanvas.getBoundingClientRect();
+        const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        return { x: (clientX - rect.left) * (sigCanvas.width / rect.width), y: (clientY - rect.top) * (sigCanvas.height / rect.height) };
+      };
+      const start = (ev) => { ev.preventDefault(); sigDrawing = true; const p = pos(ev); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); };
+      const move = (ev) => { if (!sigDrawing) return; ev.preventDefault(); const p = pos(ev); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); sigHasInk = true; };
+      const end = () => { sigDrawing = false; };
+      sigCanvas.addEventListener('mousedown', start); sigCanvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+      sigCanvas.addEventListener('touchstart', start); sigCanvas.addEventListener('touchmove', move); window.addEventListener('touchend', end);
+    }
+    function clearSigPad() {
+      if (sigCtx && sigCanvas) { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); sigHasInk = false; }
+    }
+    function saveDeliverySignature(e, code) {
+      e.preventDefault();
+      const s = state.shipments.find(x => x.code === code);
+      if (!s) return;
+      const fd = new FormData(e.target);
+      s.receiverName = fd.get('receiverName');
+      s.signature = (sigCanvas && sigHasInk) ? sigCanvas.toDataURL('image/png') : 'DEMO_SIGNED';
+      s.status = 'Teslim Edildi';
+      s.etaMin = 0;
+      s.timeline.forEach(t => { t.done = true; if (t.step === 6) t.time = 'Bugün ' + nowHHMM(); });
+      closeModal();
+      addNotification(`${code} teslim edildi ve ${s.receiverName} tarafından dijital imza alındı.`, 'success');
+      showToast(`${code} teslimat onayı Müşteri Takip ekranına aktarıldı!`, 'success');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 12. VIEW: CUSTOMER TRACKING (MÜŞTERİ TAKİP SAYFASI)
+    // =========================================================================
+    function renderCustomer() {
+      const s = state.shipments.find(x => x.code.toUpperCase() === state.selectedTrackCode.toUpperCase()) || state.shipments[0];
+      return `
+      <div class="space-y-6 tab-fade">
+        <!-- Search bar -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex-1 min-w-[220px] flex gap-2">
+              <input id="track-input" value="${s.code}" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm font-semibold" placeholder="Takip kodu girin (örn: RTQ-1001)" />
+              <button onclick="lookupShipment()" class="px-5 py-2.5 rounded-xl bg-tealbrand hover:bg-tealbrand-dark text-white font-bold text-sm transition">Sorgula</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${state.shipments.map(x => `
+                <button onclick="state.selectedTrackCode='${x.code}'; renderCurrentView();" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${x.code === s.code ? 'bg-navy text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200'}">${x.code}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-8 space-y-6">
+            <!-- Status card -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                <div>
+                  <div class="text-xs text-slate-500">Gönderi Takip Kodu</div>
+                  <div class="text-2xl font-extrabold text-navy dark:text-white">${s.code}</div>
+                  <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">${s.customer} • ${s.loadType}</div>
+                </div>
+                <div class="text-right">
+                  <span class="px-3 py-1 rounded-full text-xs font-bold ${s.status === 'Teslim Edildi' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'}">${s.status}</span>
+                  <div class="text-xs text-slate-500 mt-1">Tahmini Varış: <strong>${s.etaDate}</strong></div>
+                </div>
+              </div>
+
+              <!-- 6-stage Timeline -->
+              <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+                ${s.timeline.map(t => `
+                  <div class="p-3 rounded-xl border ${t.done ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800' : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'}">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                      <span class="${t.done ? 'text-tealbrand' : 'text-slate-400'}">Adım ${t.step}</span>
+                      <span class="text-[10px] text-slate-400">${t.time}</span>
+                    </div>
+                    <div class="text-xs font-semibold mt-1">${t.title}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Proof of Delivery -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-navy dark:text-white flex items-center gap-2"><i data-lucide="file-check-2" class="w-5 h-5 text-emerald-600"></i> Dijital Teslimat Kanıtı</h3>
+                <button onclick="window.print()" class="text-xs font-semibold text-tealbrand hover:underline no-print flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Yazdır</button>
+              </div>
+              ${s.status === 'Teslim Edildi' ? `
+                <div class="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-4">
+                  <div class="text-xs space-y-1">
+                    <div><strong>Teslim Alan:</strong> ${s.receiverName || 'Yetkili'}</div>
+                    <div><strong>Teslimat Onayı:</strong> Dijital imza ile doğrulandı.</div>
+                  </div>
+                  ${s.signature && s.signature.startsWith('data:image')
+                    ? `<img src="${s.signature}" class="h-16 bg-white rounded-lg border border-slate-200 px-2" alt="İmza" />`
+                    : `<div class="px-4 py-2 bg-white dark:bg-slate-900 rounded-lg border border-dashed text-xs italic text-slate-500">Dijital Onaylı (DEMO)</div>`
+                  }
+                </div>
+              ` : `<p class="text-xs text-slate-500">Gönderi teslim edildiğinde şoförün aldığı dijital imza ve teslim alan bilgisi burada görüntülenecektir.</p>`}
+            </div>
+          </div>
+
+          <!-- Right column: Rating & Messages -->
+          <div class="lg:col-span-4 space-y-6">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <h3 class="text-sm font-bold text-navy dark:text-white mb-2">Teslimat Değerlendirmesi</h3>
+              ${s.rating ? `
+                <div class="text-amber-500 text-lg">${'★'.repeat(s.rating)}${'☆'.repeat(5 - s.rating)}</div>
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 italic">"${s.ratingComment}"</p>
+              ` : `
+                <form onsubmit="submitRating(event, '${s.code}')" class="space-y-2.5 text-xs">
+                  <select name="stars" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    <option value="5">★★★★★ — Çok İyi</option>
+                    <option value="4">★★★★ — İyi</option>
+                    <option value="3">★★★ — Orta</option>
+                    <option value="2">★★ — Geliştirilmeli</option>
+                    <option value="1">★ — Zayıf</option>
+                  </select>
+                  <textarea name="comment" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" placeholder="Deneyiminizi yazın..."></textarea>
+                  <button type="submit" class="w-full py-2 rounded-xl bg-navy hover:bg-navy-light text-white font-semibold">Puanı Gönder</button>
+                </form>
+              `}
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <h3 class="text-sm font-bold text-navy dark:text-white mb-3">Operasyon Merkeziyle Mesajlaşma</h3>
+              <div class="space-y-2 max-h-48 overflow-y-auto mb-3 pr-1">
+                ${s.messages.length === 0 ? `<p class="text-xs text-slate-400">Henüz mesaj yok.</p>` :
+                  s.messages.map(m => `
+                    <div class="p-2.5 rounded-xl text-xs ${m.from === 'Müşteri' ? 'bg-tealbrand text-white ml-4' : 'bg-slate-100 dark:bg-slate-800 mr-4'}">
+                      <div class="font-bold text-[10px] opacity-80">${m.from} • ${m.time}</div>
+                      <div>${m.text}</div>
+                    </div>
+                  `).join('')
+                }
+              </div>
+              <form onsubmit="sendCustomerMsg(event, '${s.code}')" class="flex gap-2">
+                <input name="text" required class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-xs" placeholder="Mesajınızı yazın..." />
+                <button type="submit" class="px-3 py-2 rounded-xl bg-tealbrand text-white text-xs font-bold">Gönder</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function lookupShipment() {
+      const code = document.getElementById('track-input').value.trim();
+      const found = state.shipments.find(x => x.code.toUpperCase() === code.toUpperCase());
+      if (found) { state.selectedTrackCode = found.code; renderCurrentView(); }
+      else showToast('Bu takip koduyla gönderi bulunamadı.', 'warning');
+    }
+    function submitRating(e, code) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const s = state.shipments.find(x => x.code === code);
+      s.rating = Number(fd.get('stars'));
+      s.ratingComment = fd.get('comment') || 'Teşekkürler.';
+      showToast('Değerlendirmeniz kaydedildi!', 'success');
+      renderCurrentView();
+    }
+    function sendCustomerMsg(e, code) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const s = state.shipments.find(x => x.code === code);
+      s.messages.push({ from: 'Müşteri', text: fd.get('text'), time: nowHHMM() });
+      addNotification(`${code} gönderisinden yeni müşteri mesajı geldi.`, 'info');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 13. VIEW: ANALYTICS (AYLIK FAALİYET, BAKIM MALİYETİ & ARAÇ ARIZA ANALİZİ)
+    // =========================================================================
+    function renderAnalytics() {
+      const totalExp = state.expenses.reduce((s, e) => s + e.amount, 0);
+      const maintTotal = state.expenses.filter(e => e.category === 'Periyodik Bakım' || e.category === 'Lastik/Parça').reduce((s, e) => s + e.amount, 0);
+      const roadsideTotal = state.expenses.filter(e => e.category === '7/24 Yol Yardım').reduce((s, e) => s + e.amount, 0);
+      const solvedRoadside = state.roadsideTickets.filter(t => t.stage === 'Çözüldü');
+      const avgResp = solvedRoadside.length ? Math.round(solvedRoadside.reduce((s, t) => s + (t.durationMin || 0), 0) / solvedRoadside.length) : 0;
+
+      // Sort vehicles by fault count descending
+      const rankedVehicles = [...state.vehicles].sort((a, b) => b.faultHistory.length - a.faultHistory.length);
+
+      return `
+      <div class="space-y-6 tab-fade">
+        <!-- Top KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">Aylık Toplam Gider (DEMO)</div>
+            <div class="mt-1.5 text-2xl font-extrabold text-navy dark:text-white">${formatTL(totalExp)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${state.expenses.length} kayıtlı kalem</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">Bakım & Parça Maliyeti</div>
+            <div class="mt-1.5 text-2xl font-extrabold text-tealbrand">${formatTL(maintTotal)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Planlı bakım + lastik/parça</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">7/24 Yol Yardım Maliyeti</div>
+            <div class="mt-1.5 text-2xl font-extrabold text-orangebrand">${formatTL(roadsideTotal)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Ort. müdahale: ${avgResp} dk</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-xs text-slate-500 font-semibold">En Çok Sorun Çıkaran Araç</div>
+            <div class="mt-1.5 text-2xl font-extrabold text-red-600 dark:text-red-400">${rankedVehicles[0] ? rankedVehicles[0].plate : '-'}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${rankedVehicles[0] ? rankedVehicles[0].faultHistory.length + ' arıza kaydı' : ''}</div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-sm font-bold text-navy dark:text-white mb-3">Aylık Faaliyetler (Sefer Sayısı & Bakım / Yol Yardım Maliyeti)</h3>
+            <div class="h-64"><canvas id="chart-monthly"></canvas></div>
+          </div>
+          <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-sm font-bold text-navy dark:text-white mb-3">Gider Dağılımı</h3>
+            <div class="h-64"><canvas id="chart-expenses"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Vehicle Fault Analysis Chart & Table -->
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-sm font-bold text-navy dark:text-white mb-3">Araç Bazlı Sıkıntı Sayısı</h3>
+            <div class="h-64"><canvas id="chart-faults"></canvas></div>
+          </div>
+          <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+            <h3 class="text-sm font-bold text-navy dark:text-white mb-3">Hangi Araçta Ne Sıkıntı Çıkıyor?</h3>
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                  <th class="py-2 pr-3">Plaka</th>
+                  <th class="py-2 pr-3">Sıkıntı Sayısı</th>
+                  <th class="py-2 pr-3">Toplam Maliyet</th>
+                  <th class="py-2 pr-3">Görülen Sıkıntılar</th>
+                  <th class="py-2">Risk</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${rankedVehicles.map(v => {
+                  const cost = v.faultHistory.reduce((s, f) => s + (f.cost || 0), 0);
+                  const issues = [...new Set(v.faultHistory.map(f => f.type))].join(', ') || 'Sorun kaydedilmedi';
+                  const risk = v.faultHistory.length >= 3 ? ['Yüksek', 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300']
+                    : v.faultHistory.length >= 1 ? ['Orta', 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300']
+                    : ['Düşük', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'];
+                  return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer" onclick="openVehicleDetailModal('${v.id}')">
+                      <td class="py-3 pr-3 font-extrabold text-navy dark:text-white">${v.plate}</td>
+                      <td class="py-3 pr-3 font-bold">${v.faultHistory.length}</td>
+                      <td class="py-3 pr-3 font-semibold text-orangebrand">${formatTL(cost)}</td>
+                      <td class="py-3 pr-3 text-slate-600 dark:text-slate-300">${issues}</td>
+                      <td class="py-3"><span class="px-2 py-0.5 rounded-full font-bold ${risk[1]}">${risk[0]}</span></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function renderAnalyticsCharts() {
+      if (typeof Chart === 'undefined') return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const tickColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(148,163,184,0.25)';
+
+      // 1. Monthly Activity Chart
+      const mEl = document.getElementById('chart-monthly');
+      if (mEl) {
+        chartInstances.push(new Chart(mEl, {
+          type: 'bar',
+          data: {
+            labels: state.monthlyActivity.map(m => m.month),
+            datasets: [
+              { label: 'Sefer Sayısı', data: state.monthlyActivity.map(m => m.trips), backgroundColor: '#0E9AA7', borderRadius: 6, yAxisID: 'y' },
+              { label: 'Bakım + Yol Yardım (₺)', type: 'line', data: state.monthlyActivity.map(m => m.maintenanceCost + m.roadsideCost), borderColor: '#E67E22', backgroundColor: '#E67E22', tension: 0.35, yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: tickColor } } },
+            scales: {
+              x: { ticks: { color: tickColor }, grid: { display: false } },
+              y: { position: 'left', ticks: { color: tickColor }, grid: { color: gridColor } },
+              y1: { position: 'right', ticks: { color: tickColor }, grid: { display: false } }
+            }
+          }
+        }));
+      }
+
+      // 2. Expense Distribution
+      const eEl = document.getElementById('chart-expenses');
+      if (eEl) {
+        const cats = {};
+        state.expenses.forEach(e => { cats[e.category] = (cats[e.category] || 0) + e.amount; });
+        chartInstances.push(new Chart(eEl, {
+          type: 'doughnut',
+          data: {
+            labels: Object.keys(cats),
+            datasets: [{ data: Object.values(cats), backgroundColor: ['#0F2744', '#0E9AA7', '#E67E22', '#6366F1', '#10B981', '#F59E0B'], borderWidth: 0 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12 } } } }
+        }));
+      }
+
+      // 3. Vehicle Fault Count
+      const fEl = document.getElementById('chart-faults');
+      if (fEl) {
+        chartInstances.push(new Chart(fEl, {
+          type: 'bar',
+          data: {
+            labels: state.vehicles.map(v => v.plate),
+            datasets: [{ label: 'Arıza / Bakım Sayısı', data: state.vehicles.map(v => v.faultHistory.length), backgroundColor: state.vehicles.map(v => v.faultHistory.length >= 3 ? '#DC2626' : v.faultHistory.length >= 1 ? '#E67E22' : '#10B981'), borderRadius: 6 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { color: tickColor }, grid: { display: false } }, y: { beginAtZero: true, ticks: { stepSize: 1, color: tickColor }, grid: { color: gridColor } } }
+          }
+        }));
+      }
+    }
+
+    // =========================================================================
+    // 14. VIEW: TECHNICAL SUPPORT & AI LIVE CHAT (ROTAQ AI DESTEK)
+    // =========================================================================
+    function renderSupport() {
+      const quickQs = [
+        '7/24 yol yardım nasıl çalışır?',
+        'Hangi araç en çok arıza veriyor?',
+        'Açık yol yardım çağrısı var mı?',
+        '1 ay ücretsiz deneme ve üyelik nasıl?',
+        'İmza ile teslimat nasıl yapılır?',
+        'Yeni operasyon nasıl oluşturulur?'
+      ];
+      return `
+      <div class="grid lg:grid-cols-12 gap-6 tab-fade">
+        <!-- AI Live Support Chat -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col h-[560px]">
+          <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-navy to-tealbrand-dark text-white rounded-t-2xl">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center"><i data-lucide="bot" class="w-5 h-5 text-orange-300"></i></div>
+              <div>
+                <div class="font-bold text-sm">ROTAQ AI Canlı Destek Asistanı</div>
+                <div class="text-[11px] text-teal-100 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Çevrimiçi • Canlı Demo Verilerine Bağlı</div>
+              </div>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/15 font-semibold">DEMO AI</span>
+          </div>
+
+          <div id="ai-chat-body" class="flex-1 overflow-y-auto p-4 space-y-3">
+            ${state.aiMessages.map(m => `
+              <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[85%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${m.role === 'user' ? 'bg-tealbrand text-white rounded-br-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-sm'}">
+                  ${m.text}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="px-4 pb-2 flex flex-wrap gap-1.5">
+            ${quickQs.map(q => `<button onclick="askAi('${q.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-tealbrand hover:text-white text-[11px] font-medium transition">${q}</button>`).join('')}
+          </div>
+
+          <form onsubmit="submitAiInput(event)" class="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+            <input id="ai-input" required class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-xs" placeholder="ROTAQ hakkında bir soru yazın..." />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> Gönder
+            </button>
+          </form>
+        </div>
+
+        <!-- Technical Support Tickets -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-base font-bold text-navy dark:text-white flex items-center gap-2 mb-3"><i data-lucide="life-buoy" class="w-5 h-5 text-orangebrand"></i> Teknik Destek Talebi Oluştur</h3>
+            <form onsubmit="createSupportTicket(event)" class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold mb-1">Kategori</label>
+                <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Teknik Sorun / Hata</option>
+                  <option>7/24 Yol Yardım</option>
+                  <option>Üyelik & Deneme</option>
+                  <option>Kullanım Eğitimi</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold mb-1">Öncelik</label>
+                <select name="priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Normal</option><option>Acil</option><option>Düşük</option>
+                </select>
+              </div>
+              <div><label class="block font-semibold mb-1">Konu</label><input name="subject" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" placeholder="Örn: Müşteri takip linki açılmıyor" /></div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-orangebrand hover:bg-orangebrand-dark text-white font-bold transition">Destek Talebi Gönder</button>
+            </form>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-sm font-bold text-navy dark:text-white mb-3">Destek Taleplerim (${state.supportTickets.length})</h3>
+            <div class="space-y-2.5">
+              ${state.supportTickets.map(t => `
+                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                  <div class="flex justify-between font-bold">
+                    <span>${t.id} • ${t.category}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] ${t.status === 'Yanıtlandı' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'}">${t.status}</span>
+                  </div>
+                  <div class="text-slate-600 dark:text-slate-300 mt-1">${t.subject}</div>
+                  <div class="text-[10px] text-slate-400 mt-1">${t.date} • Öncelik: ${t.priority}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function scrollAiChatBottom() {
+      const box = document.getElementById('ai-chat-body');
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+
+    function submitAiInput(e) {
+      e.preventDefault();
+      const inp = document.getElementById('ai-input');
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = '';
+      askAi(q);
+    }
+
+    function askAi(question) {
+      state.aiMessages.push({ role: 'user', text: question });
+      const reply = generateAiReply(question);
+      state.aiMessages.push({ role: 'ai', text: reply });
+      renderCurrentView();
+      scrollAiChatBottom();
+    }
+
+    function generateAiReply(raw) {
+      const q = raw.toLocaleLowerCase('tr-TR');
+      const openRoadside = state.roadsideTickets.filter(t => t.stage !== 'Çözüldü');
+      const topFault = [...state.vehicles].sort((a, b) => b.faultHistory.length - a.faultHistory.length)[0];
+      const activeShips = state.shipments.filter(s => s.status !== 'Teslim Edildi');
+
+      if (q.includes('yol yardım') || q.includes('arıza çağrı') || q.includes('yolda kal')) {
+        if (q.includes('açık') || q.includes('kaç')) {
+          return `Şu an sistemde <strong>${openRoadside.length}</strong> açık 7/24 yol yardım çağrısı var${openRoadside.length ? ` (${openRoadside.map(x => x.id + ' - ' + x.plate + ' [' + x.stage + ']').join(', ')})` : ''}. Detaylar için sol menüden <strong>7/24 Yol Yardım Ekibi</strong> sayfasına geçebilirsin.`;
+        }
+        return `ROTAQ'ın bel kemiği olan 7/24 Yol Yardım akışı şöyle çalışır: Şoför arıza yaşadığında <strong>önce şirkete bildirim</strong> onayı verir. Ardından ROTAQ içinden fotoğraf/video yükleyerek anlaşmalı yol yardım firmasına çağrı açar veya doğrudan arar. Ekip kendi panelinden talebi kabul edip yola çıkar; işlem bitince maliyet ve süre otomatik olarak <strong>Analiz & Raporlar</strong> ekranına düşer.`;
+      }
+      if (q.includes('hangi araç') || q.includes('en çok arıza') || q.includes('sıkıntı')) {
+        const issues = [...new Set(topFault.faultHistory.map(f => f.type))].join(', ');
+        return `Canlı demo verilerine göre en çok sıkıntı çıkaran araç <strong>${topFault.plate}</strong> (${topFault.model}): toplam <strong>${topFault.faultHistory.length}</strong> kayıt bulunuyor. Görülen sorunlar: <em>${issues}</em>. Tüm araçları karşılaştırmak için <strong>Analiz & Raporlar</strong> sayfasına bakabilirsin.`;
+      }
+      if (q.includes('üyelik') || q.includes('deneme') || q.includes('ücret') || q.includes('fiyat')) {
+        return `ROTAQ diğer lojistik işletmelerine <strong>1 ay ücretsiz deneme</strong> süresiyle sunulur. Deneme sonrası devam etmek isteyen işletmeler karmaşık paketlerle uğraşmadan <strong>tek tip yıllık üyelik</strong> modeline geçer.`;
+      }
+      if (q.includes('imza') || q.includes('teslimat')) {
+        return `<strong>Şoför Modülü</strong> içinde aktif bir seferin yanındaki <strong>"İmza ile Teslim Et"</strong> butonuna basarak teslim alan kişinin adını ve ekranda parmak/fare imzasını alabilirsin. Kaydedilen imza anında <strong>Müşteri Takip</strong> ekranındaki Dijital Teslimat Kanıtı bölümüne düşer.`;
+      }
+      if (q.includes('operasyon') || q.includes('sevkiyat')) {
+        return `Sol menüden <strong>Operasyon Oluştur</strong> sayfasına giderek müşteri, yük türü, güzergah, araç ve şoför seçip yeni sefer oluşturabilirsin. Şu an sistemde <strong>${activeShips.length}</strong> aktif sefer, toplam <strong>${state.shipments.length}</strong> sevkiyat bulunuyor.`;
+      }
+      if (q.includes('sos') || q.includes('kaza') || q.includes('acil')) {
+        return state.sosAlert
+          ? `Dikkat! Şu an <strong>${state.sosAlert.plate}</strong> (${state.sosAlert.driverName}) için aktif bir SOS uyarısı var. Üstteki kırmızı şeritten takip edip kapatabilirsin.`
+          : `Şu an aktif bir acil SOS uyarısı yok. Denemek için <strong>Şoför Modülü</strong> sayfasındaki kırmızı <strong>"TEK TUŞ ACİL SOS / KAZA"</strong> butonunu kullanabilirsin.`;
+      }
+      return `Sorunu aldım! Şu an <strong>${state.vehicles.length}</strong> araç, <strong>${activeShips.length}</strong> aktif sefer ve <strong>${openRoadside.length}</strong> açık 7/24 yol yardım talebi takip ediliyor. "7/24 yol yardım nasıl çalışır?", "hangi araç en çok arıza veriyor?", "üyelik modeli nasıl?" veya "imza ile teslimat" diye sorabilirsin.`;
+    }
+
+    function createSupportTicket(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const id = 'DST-' + (101 + state.supportTickets.length);
+      state.supportTickets.unshift({
+        id, category: fd.get('category'), subject: fd.get('subject'),
+        priority: fd.get('priority'), status: 'Açık', date: '23.12.2026'
+      });
+      showToast(`${id} teknik destek talebi oluşturuldu!`, 'success');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 15. NOTIFICATIONS MODAL
+    // =========================================================================
+    function showNotificationsModal() {
+      openModal(`Bildirim Merkezi (${state.notifications.length})`, `
+        <div class="space-y-2">
+          ${state.notifications.length === 0 ? '<p class="text-xs text-slate-500">Bildirim yok.</p>' :
+            state.notifications.map(n => `
+              <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs flex justify-between gap-2">
+                <span>${n.text}</span>
+                <span class="text-[10px] text-slate-400 shrink-0">${n.time}</span>
+              </div>
+            `).join('')
+          }
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 15B. VIEW: ANLAŞMALI İŞ ORTAKLARI (5 TÜR)
+    // =========================================================================
+    function renderPartners() {
+      return `
+      <div class="space-y-6 tab-fade">
+        <div class="bg-gradient-to-r from-navy to-tealbrand-dark text-white rounded-2xl p-6 shadow-md">
+          <h2 class="text-xl font-extrabold flex items-center gap-2"><i data-lucide="handshake" class="w-5 h-5 text-orange-300"></i> Anlaşmalı İş Ortakları Ağı (5 Kategori)</h2>
+          <p class="text-xs text-slate-200 mt-1 max-w-2xl">ASTRA LOJİSTİK ve ROTAQ kullanıcıları için oluşturulan anlaşmalı iş ortakları ekosisteminde her ortağa logo görünürlüğü ve üyelere özel sınırlı indirim avantajları sunulur (DEMO kayıtları).</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${state.partners.map(p => `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border ${p.highlight ? 'border-orangebrand ring-1 ring-orangebrand/30' : 'border-slate-200 dark:border-slate-800'} shadow-sm flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="w-12 h-12 rounded-xl ${p.highlight ? 'bg-orangebrand text-white' : 'bg-slate-100 dark:bg-slate-800 text-navy dark:text-teal-300'} flex items-center justify-center font-extrabold text-sm shrink-0">${p.initials}</div>
+                  ${p.highlight ? `<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300 text-[10px] font-bold">7/24 Öncelikli</span>` : `<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px] font-semibold">Logo Alanı</span>`}
+                </div>
+                <div class="mt-3 text-[11px] font-semibold text-tealbrand">${p.type}</div>
+                <div class="font-bold text-base text-navy dark:text-white mt-0.5">${p.name}</div>
+                <div class="text-xs text-slate-500 mt-1">Bölge: ${p.region}</div>
+                <div class="mt-2.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">
+                  ${p.perk}
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <a href="tel:${p.phone.replace(/\s+/g, '')}" class="font-semibold text-navy dark:text-teal-300 hover:underline flex items-center gap-1"><i data-lucide="phone" class="w-3.5 h-3.5"></i> ${p.phone}</a>
+                ${p.highlight ? `<button onclick="switchView('roadside')" class="px-2.5 py-1 rounded-lg bg-orangebrand text-white text-[11px] font-bold hover:bg-orangebrand-dark transition">Çağrıları Gör</button>` : `<button onclick="switchView('service')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold hover:bg-tealbrand hover:text-white transition">Servis Talebi</button>`}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+
+    // =========================================================================
+    // 15C. VIEW: ÇALIŞAN & VARDİYA / MOTİVASYON ÖZETİ (İK)
+    // =========================================================================
+    function renderHr() {
+      const badges = {
+        S1: { label: 'Ayın Dakik Şoförü', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
+        S2: { label: 'Güvenli Sürüş', cls: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' },
+        S3: { label: 'Hızlı İletişim', cls: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300' },
+        S4: { label: 'Hasarsız Teslimat', cls: 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' },
+        S5: { label: 'Ekip Desteği', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
+      };
+      const shifts = { S1: 5, S2: 5, S3: 4, S4: 4, S5: 3 };
+
+      return `
+      <div class="space-y-6 tab-fade">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <h2 class="text-lg font-bold text-navy dark:text-white flex items-center gap-2"><i data-lucide="users" class="w-5 h-5 text-tealbrand"></i> Çalışan, Vardiya Dengesi & Motivasyon Özeti</h2>
+          <p class="text-xs text-slate-500 mt-1">Adil iş yükü dağılımı, takdir rozetleri, eğitim planları ve düşük bütçeli ekip etkinlikleriyle çalışan bağlılığını desteklemek için kullanılır (Yönetim ve Organizasyon İK yaklaşımı — DEMO).</p>
+
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                  <th class="py-2 pr-3">Şoför</th>
+                  <th class="py-2 pr-3">Durum</th>
+                  <th class="py-2 pr-3">Haftalık Vardiya</th>
+                  <th class="py-2 pr-3">Takdir / Rozet</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${state.drivers.map(d => {
+                  const b = badges[d.id] || { label: 'Aktif Ekip', cls: 'bg-slate-100 text-slate-700' };
+                  const days = shifts[d.id] || 4;
+                  return `
+                    <tr>
+                      <td class="py-3 pr-3 font-bold text-navy dark:text-white">${d.name}</td>
+                      <td class="py-3 pr-3 text-slate-600 dark:text-slate-300">${d.status}</td>
+                      <td class="py-3 pr-3">
+                        <div class="flex items-center gap-2">
+                          <div class="w-24 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-tealbrand rounded-full" style="width:${days * 16}%"></div></div>
+                          <span class="font-semibold">${days} gün / hafta</span>
+                        </div>
+                      </td>
+                      <td class="py-3"><span class="px-2.5 py-0.5 rounded-full font-bold ${b.cls}">${b.label}</span></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-6">
+          <!-- Training reminders -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-sm font-bold text-navy dark:text-white flex items-center gap-2 mb-3"><i data-lucide="graduation-cap" class="w-4 h-4 text-orangebrand"></i> Mesleki Eğitim & Gelişim Planı</h3>
+            <div class="space-y-2.5">
+              ${state.hrTrainings.map(tr => `
+                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-bold">${tr.title}</div>
+                    <div class="text-slate-500 mt-0.5">Tarih: ${tr.date}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${tr.status === 'Devam Ediyor' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">${tr.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Suggestion / Social event box -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 class="text-sm font-bold text-navy dark:text-white flex items-center gap-2 mb-3"><i data-lucide="message-square-heart" class="w-4 h-4 text-tealbrand"></i> Çalışan Öneri & Ekip Etkinliği Kutusu</h3>
+            <form onsubmit="addHrFeedback(event)" class="space-y-2.5 text-xs mb-4">
+              <div class="grid grid-cols-2 gap-2">
+                <input name="author" required placeholder="Ad Soyad" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" />
+                <select name="topic" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                  <option>Ekip Etkinliği</option><option>Vardiya Planı</option><option>İş Süreci Önerisi</option><option>Eğitim Talebi</option>
+                </select>
+              </div>
+              <div class="flex gap-2">
+                <input name="text" required placeholder="Önerinizi veya etkinlik fikrinizi yazın..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-tealbrand hover:bg-tealbrand-dark text-white font-bold">Gönder</button>
+              </div>
+            </form>
+            <div class="space-y-2 max-h-40 overflow-y-auto">
+              ${state.hrFeedbacks.map(f => `
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+                  <div class="flex justify-between font-bold"><span>${f.author} • ${f.topic}</span><span class="text-[10px] text-slate-400">${f.date}</span></div>
+                  <div class="text-slate-600 dark:text-slate-300 mt-0.5">${f.text}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function addHrFeedback(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.hrFeedbacks.unshift({
+        id: 'F' + Date.now(), author: fd.get('author'), topic: fd.get('topic'),
+        text: fd.get('text'), date: '23.12.2026'
+      });
+      showToast('Öneri / etkinlik fikri kaydedildi!', 'success');
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 16. INITIALIZE
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      syncRoleDropdowns();
+      renderSidebar();
+      updateTopbar();
+      renderCurrentView();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
